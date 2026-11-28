@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.3';
+const APP_VER = '9.4';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1180,7 +1180,7 @@ function openSearch() {
       const ns = norm(s); const arr = normAll(l); const hits = [];
       for (let i = 0; i < TOTAL && hits.length < 200; i++) if (arr[i].includes(ns)) hits.push(i);
       if (hits.length || rg == null) out += '<div class="sec">' + (hits.length >= 200 ? '200+' : hits.length) + T(' rezultate</div>') + listItems(hits, T('Niciun rezultat.'), false);
-      res.innerHTML = out;
+      res.innerHTML = out; if (ns.length >= 3) searchMore(res, s);
       if (ns.length >= 3) res.querySelectorAll('.x').forEach(x => { const raw = x.textContent; const nr = norm(raw); const p = nr.indexOf(ns); if (p >= 0) x.innerHTML = esc(raw.slice(0, p)) + '<mark>' + esc(raw.slice(p, p + ns.length)) + '</mark>' + esc(raw.slice(p + ns.length)); });
       res.querySelectorAll('.item').forEach(it => it.onclick = () => openVerse(+it.dataset.g, true));
       bindBooks(res);
@@ -1191,6 +1191,42 @@ function openSearch() {
   });
 }
 
+
+/* global search: people, timeline, dictionary, topics shown above the verse hits */
+function searchMore(res, s) {
+  const box = document.createElement('div'); box.className = 'sm'; res.insertBefore(box, res.firstChild); res.dataset.q = s;
+  const nz = x => (x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), v = nz(s), dv = dNorm(s);
+  const sec = (t, items) => items.length ? '<div class="sec">' + t + '</div>' + items.join('') : '';
+  const row = (attr, icon, title, sub) => '<button class="mitem" ' + attr + '><b>' + icon + ' ' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>';
+  const parts = { p: '', c: '', d: '', n: '' };
+  const paint = () => { if (!box.isConnected || res.dataset.q !== s) return; box.innerHTML = sec(L('Persoane', 'People'), parts.p ? parts.p : []) + sec(L('Cronologie', 'Timeline'), parts.c ? parts.c : []) + sec(L('Dicționar', 'Dictionary'), parts.d ? parts.d : []) + sec(L('Teme', 'Topics'), parts.n ? parts.n : []); bind(); };
+  const bind = () => {
+    box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => openPerson(+b.dataset.sp));
+    box.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { const i = +b.dataset.sc; closeSheet(); CR.mode = 'm'; openChron(); const t0 = Date.now(); const w = () => { if (!$('#crSc') || !window.CHRON) { if (Date.now() - t0 < 4000) setTimeout(w, 100); return; } crGoItem(i); }; setTimeout(w, 200); });
+    box.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => DICT_E[b.dataset.sd] ? openDict(b.dataset.sd, true) : dictPop(b, { hw: b.dataset.sd }));
+    box.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => openNave(b.dataset.sn, true));
+  };
+  const arr = x => x ? [x] : [];
+  loadPeople(() => { if (window.PEOPLE) { const ps = PEOPLE.map((p, i) => [p, i]).filter(([p]) => p.c && (nz(p.n).includes(v) || nz(p.e).includes(v))).sort((a, b) => b[0].c - a[0].c).slice(0, 4); parts.p = ps.map(([p, i]) => row('data-sp="' + i + '"', '👤', UI_EN ? (p.e || p.n) : p.n, '')); }
+    loadChron(() => { crLang(); const its = CHRON.it; const hit = []; its.forEach((it, i) => { if (hit.length < 4 && nz(it[0]).includes(v)) hit.push(row('data-sc="' + i + '"', '🕰', it[0], crYear(it[2]))); }); parts.c = hit; paint();
+      loadDict(err => { if (!err && window.DICT_E) { const keys = Object.keys(DICT_E).concat(Object.keys(DICT_H || {}).filter(k => !DICT_E[k])); const hit = []; for (const k of keys) { if (hit.length >= 4) break; if (dNorm(k).startsWith(dv) || dNorm(dTitle(k)).startsWith(dv)) hit.push(row('data-sd="' + esc(k) + '"', '📚', dTitle(k), (dMean(k) || '').slice(0, 40))); } parts.d = hit; paint(); }
+        loadNave(e2 => { if (!e2 && window.NAVE) { const hit = []; for (const k of Object.keys(NAVE)) { if (hit.length >= 4) break; if (dNorm(k).startsWith(dv) || dNorm(nvName(k)).startsWith(dv)) hit.push(row('data-sn="' + esc(k) + '"', '🏷', nvName(k), '')); } parts.n = hit; paint(); } }); }); }); });
+}
+
+/* ---------- first-run tour ---------- */
+function openTour(force) {
+  if (document.getElementById('tour')) return;
+  const cards = [
+    ['👆', L('Citește cu degetul', 'Read with your thumb'), L('Trage în sus pentru următorul verset. Atinge o trimitere (ex. Ioan 1:1) ca să o deschizi.', 'Swipe up for the next verse. Tap a cross-reference (e.g. John 1:1) to open it.')],
+    ['📖', L('Atinge orice cuvânt', 'Tap any word'), L('Vezi dicționarul biblic și cuvântul original din ebraică sau greacă, cu numărul Strong.', 'See the Bible dictionary and the original Hebrew or Greek word with its Strong number.')],
+    ['🔍', L('O singură căutare', 'One search'), L('Caută versete, persoane, cronologie, dicționar și teme din același câmp.', 'Search verses, people, timeline, dictionary and topics from one box.')],
+    ['☰', L('Meniu și limbă', 'Menu and language'), L('Din meniu: Mod studiu, Cronologie, Planuri. Butonul RO/EN schimbă toată aplicația; ține-l apăsat pentru traduceri.', 'In the menu: Study mode, Timeline, Plans. The RO/EN button switches the whole app; long-press it for translations.')]
+  ];
+  let i = 0; const el = document.createElement('div'); el.id = 'tour'; document.body.appendChild(el);
+  const done = () => { el.remove(); if (!force) { S.tour = 1; persist(); } };
+  const draw = () => { const c = cards[i]; el.innerHTML = '<div class="tr-card" role="dialog" aria-modal="true"><div class="tr-ic">' + c[0] + '</div><h3>' + c[1] + '</h3><p>' + c[2] + '</p><div class="tr-dots">' + cards.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div><div class="tr-bt"><button class="btn ghost" id="trSk">' + L('Sari', 'Skip') + '</button><button class="btn" id="trNx">' + (i === cards.length - 1 ? L('Gata', 'Done') : L('Înainte', 'Next')) + '</button></div></div>'; el.querySelector('#trSk').onclick = done; el.querySelector('#trNx').onclick = () => { if (i === cards.length - 1) done(); else { i++; draw(); } }; };
+  draw();
+}
 
 /* ---------- study: verse sheet, cross references, original words ---------- */
 let lexCbs = null;
@@ -2095,23 +2131,31 @@ function openSyncSetup() {
 }
 function openSettings() {
   const seg = (k, opts) => '<div class="seg">' + opts.map(([v, t]) => '<button data-k="' + k + '" data-v="' + v + '" class="' + (S[k] === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
-  const h = '<div class="row"><span>🌐 English interface<br><small class="muted">' + (UI_EN ? 'Menus and buttons in English' : 'Meniuri și butoane în engleză') + '</small></span><button class="sw ' + (UI_EN ? 'on' : '') + '" id="uien"></button></div>' +
-    '<div class="row"><span>' + L('Aspect', 'Appearance') + '</span><div class="seg">' + [['auto', L('Automat', 'Auto')], ['day', L('Zi', 'Day')], ['night', L('Noapte', 'Night')]].map(([v, t]) => '<button data-md="' + v + '" class="' + ((S.mode || 'auto') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
+  const h = '<div class="sec">' + L('Citire', 'Reading') + '</div>' +
     '<div class="row"><span>' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</span>' + seg('lang', [['ro', T('Română')], ['en', 'English'], ['both', T('Ambele')]]) + '</div>' +
-    '<div class="row"><span>' + L('Mod studiu la pornire', 'Study mode on start') + '</span>' + stAutoSeg() + '</div>' +
-    '<button class="mitem" id="toRem">' + I.bell + L('Mementouri de citire', 'Reading reminders') + '<small>' + remSummary() + ' ›</small></button>' +
+    '<div class="row"><span>' + L('Aspect', 'Appearance') + '</span><div class="seg">' + [['auto', L('Automat', 'Auto')], ['day', L('Zi', 'Day')], ['night', L('Noapte', 'Night')]].map(([v, t]) => '<button data-md="' + v + '" class="' + ((S.mode || 'auto') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     T('<div class="row"><span>Mărime text</span><input type="range" id="fs" min="0.8" max="1.4" step="0.05" value="') + S.fs + '"></div>' +
-    '<button class="mitem" id="toSync">☁ ' + L('Sincronizare telefon ↔ PC', 'Sync phone ↔ PC') + '<small>' + (S.gsync ? 'Google Drive ✓' : '') + ' ›</small></button>' +
-    '<button class="mitem" id="toPriv">' + I.shield + T('Confidențialitate și siguranță<small>›</small></button>') +
     '<button class="mitem" id="toVoice">' + I.speaker + T('Voce pentru citire<small>›</small></button>') +
+    '<div class="row"><span>' + L('Mod studiu la pornire', 'Study mode on start') + '</span>' + stAutoSeg() + '</div>' +
     T('<div class="row"><span>Vibrație la atingere</span><button class="sw ') + (S.haptics ? 'on' : '') + '" id="hap"></button></div>' +
+    '<div class="sec">' + L('Limbi și traduceri', 'Languages and translations') + '</div>' +
+    '<div class="row"><span>🌐 English interface<br><small class="muted">' + (UI_EN ? 'Menus and buttons in English' : 'Meniuri și butoane în engleză') + '</small></span><button class="sw ' + (UI_EN ? 'on' : '') + '" id="uien"></button></div>' +
+    '<button class="mitem" id="toVer">🌐 ' + L('Traduceri (VDC, BTF, KJV, WEB…)', 'Translations (VDC, BTF, KJV, WEB…)') + '<small>' + verAbbr(PRI) + ' ›</small></button>' +
+    '<div class="sec">' + L('Sincronizare și mementouri', 'Sync and reminders') + '</div>' +
+    '<button class="mitem" id="toSync">☁ ' + L('Sincronizare telefon ↔ PC', 'Sync phone ↔ PC') + '<small>' + (S.gsync ? 'Google Drive ✓' : '') + ' ›</small></button>' +
+    '<button class="mitem" id="toRem">' + I.bell + L('Mementouri de citire', 'Reading reminders') + '<small>' + remSummary() + ' ›</small></button>' +
+    (NOGATE ? '' : '<button class="mitem" id="toBlock">' + I.shield + T('Blocare aplicații de scrolling<small>') + (S.gate.on ? T('activă') : T('oprită')) + ' ›</small></button>') +
+    '<div class="sec">' + L('Date', 'Data') + '</div>' +
     T('<div class="row"><span>Statistici zilnice</span><button class="btn ghost" id="reset" style="margin:0">Resetează</button></div>') +
     T('<div class="row"><span>Progresul în Biblie</span><button class="btn ghost" id="resetP" style="margin:0">Resetează</button></div>') +
-    (NOGATE ? '' : '<button class="mitem" id="toBlock">' + I.shield + T('Blocare aplicații de scrolling<small>') + (S.gate.on ? T('activă') : T('oprită')) + ' ›</small></button>') +
+    '<div class="sec">' + L('Despre', 'About') + '</div>' + '<button class="mitem" id="toTour">👋 ' + L('Ghid rapid', 'Quick tour') + '<small>›</small></button>' +
+    '<button class="mitem" id="toPriv">' + I.shield + T('Confidențialitate și siguranță<small>›</small></button>') +
     T('<p class="about">Texte: Biblia Dumitru Cornilescu (română) și King James Version cu numere Strong (engleză). Dicționar: Strong’s Hebrew & Greek. Trimiteri: OpenBible.info (Treasury of Scripture Knowledge și voturi).<br>Totul se păstrează doar pe telefon; aplicația funcționează fără internet.</p>');
   openSheet(T('Setări'), h, body => {
     body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { S[b.dataset.k] = b.dataset.v; persist(); refresh(); openSettings(); });
     stBindAutoSeg(body);
+    body.querySelector('#toVer').onclick = () => openVersions();
+    body.querySelector('#toTour').onclick = () => { closeSheet(); openTour(true); };
     body.querySelector('#toRem').onclick = () => openReminders();
     body.querySelector('#fs').oninput = e => { S.fs = +e.target.value; persist(); refresh(); };
     const tb = body.querySelector('#toBlock'); tb && (tb.onclick = () => openBlock());
@@ -3383,6 +3427,7 @@ window.addEventListener('resize', () => { if (STUDY.open) { $('#study').classNam
 updateTopicTab(); setMode('read'); window.__ready = true; try { stAutoStart(); } catch (e) {}
 if (WEB && 'serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 if (WEB && IOS && !STANDALONE && !S.instHint) { S.instHint = 1; persist(); setTimeout(() => toast(UI_EN ? 'Tip: ☰ → Install on iPhone' : 'Sfat: ☰ → Instalează pe iPhone'), 2500); }
+try { if (!S.tour && !S.total && !(S.days && Object.keys(S.days).length > 1)) setTimeout(() => openTour(), 1200); else if (!S.tour) { S.tour = 1; persist(); } } catch (e) {}
 try { const wm = document.createElement('div'); wm.id = 'verWm'; wm.textContent = 'V' + APP_VER; document.body.appendChild(wm); } catch (e) {}
 if (S.onv) { delete S.onv; persist(); }
 ['ro', 'en'].forEach(l => { const v = (S.ver || {})[l]; if (v && VVAR[v]) loadVer(v, () => refresh()); });
