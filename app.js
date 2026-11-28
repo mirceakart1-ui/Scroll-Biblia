@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.4';
+const APP_VER = '9.5';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -680,11 +680,10 @@ function fillCard(el, it) {
   const langLbl = S.lang === 'ro' ? 'RO' : S.lang === 'en' ? 'EN' : 'RO+EN';
   const TT = TOPICS.find(t => t[0] === S.topic);
   el.querySelector('.actions').innerHTML =
-    '<button data-act="topic" class="' + (mode === 'foryou' ? 'on topicon' : '') + '">' + (mode === 'foryou' && TT ? '<span class="temoji">' + TT[1] + '</span>' : I.tags) + T('<span>Tematic</span></button>') +
     '<button data-act="like" class="' + (S.liked[g] ? 'on' : '') + '">' + I.heart + T('<span>Îmi place</span></button>') +
     '<button data-act="save" class="' + (S.saved[g] ? 'on' : '') + '">' + I.save + '<span>' + (S.saved[g] ? L('Salvat', 'Saved') : L('Salvează', 'Save')) + '</span></button>' +
     '<button data-act="narr" class="' + (NARR.on || TTS.on ? 'on playing' : '') + '">' + (NARR.on || TTS.on ? I.stop : I.headphones) + '<span>' + (NARR.on || TTS.on ? T('Stop') : T('Audio')) + '</span></button>' +
-    '<button data-act="share">' + I.share + T('<span>Distribuie</span></button>') +
+    '<button data-act="more" aria-label="' + L('Mai mult', 'More') + '"><svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></svg><span>' + L('Mai mult', 'More') + '</span></button>' +
     '<button data-act="lang"><div class="lang">' + (S.lang === 'both' ? '⇄' : langLbl) + '</div><span>' + langLbl + '</span></button>';
   el._g = g;
 }
@@ -935,6 +934,7 @@ function openMore(g) {
   const h = '<div class="ios">' +
     '<div class="grp">' +
     '<button class="mitem" data-mo="topic">' + I.tags + '<span>' + T('Tematic') + '</span><small>' + (TT ? TT[1] + ' ' + TT[2] : T('toate')) + '</small></button>' +
+    '<button class="mitem" data-mo="share">' + I.share + '<span>' + L('Distribuie', 'Share') + '</span><small>›</small></button>' +
     '<button class="mitem" data-mo="save">' + I.save + '<span>' + T('Salvează') + '</span><small>›</small></button>' +
     '<button class="mitem" data-mo="ctx">' + I.book + '<span>' + T('Citește tot capitolul') + '</span><small>›</small></button>' +
     '<button class="mitem" data-mo="copy">' + '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>' + '<span>' + L('Copiază textul', 'Copy text') + '</span></button>' +
@@ -945,6 +945,7 @@ function openMore(g) {
       const k = b.dataset.mo; hap(0);
       if (k === 'topic') openTopics();
       else if (k === 'save') openSaveTo(g);
+      else if (k === 'share') { closeSheet(); share(g); }
       else if (k === 'ctx') { closeSheet(); openChapter(g); }
       else if (k === 'copy') { const l = S.lang === 'en' ? 'en' : 'ro'; const t = '„' + txt(g, l) + '”\n— ' + label(g, l); try { A && A.copyText ? A.copyText(t) : clipCopy(t); } catch (e) {} closeSheet(); toast(T('Copiat')); }
     });
@@ -1273,17 +1274,27 @@ function openChronAtG(g) {
   const w = () => { if (!$('#crSc') || !window.CHRON) { if (Date.now() - t0 < 4000) setTimeout(w, 80); return; } const y = chronItemFor(g); if (!y) return; if (CR.mode !== y[0]) { CR.mode = y[0]; const seg = document.querySelector('#crMode [data-m="' + y[0] + '"]'); if (seg) { seg.click(); setTimeout(() => crGoItem(chronItemFor(g)[1]), 120); return; } } crGoItem(y[1]); };
   setTimeout(w, 120);
 }
+function openExplore(g, ci, ps, pl) {
+  const l = S.lang === 'en' ? 'en' : 'ro', r = ref(g), ws = origWords(g), heb = !isNT(g);
+  let h = '<div class="xp-c"><div class="xp-t">📜 ' + L('Original · ' + (heb ? 'ebraică' : 'greacă'), 'Original · ' + (heb ? 'Hebrew' : 'Greek')) + '</div><div class="xp-w" dir="' + (heb ? 'rtl' : 'ltr') + '">' +
+    ws.map(w => { const e = lexEntry(w.s) || ['', '']; return '<button class="xp-o ' + (heb ? 'heb' : 'grk') + '" data-s="' + w.s + '"><span>' + esc(e[0]) + '</span><small dir="ltr">' + w.s + '</small></button>'; }).join('') +
+    '</div><div class="xp-n">' + L('Cuvintele sunt în ordinea traducerii KJV, nu neapărat în ordinea textului original. Atinge un cuvânt pentru dicționar.', 'Words are in KJV order, not necessarily the order of the original text. Tap a word for its lexicon entry.') + '</div></div>';
+  if (ci) h += '<button class="xp-c xp-b" data-xv="c"><i>🕰</i><span><b>' + L('Cronologie', 'Timeline') + '</b><small>' + esc(String(ci[2][0]).slice(0, 40)) + '</small></span></button>';
+  if (ps.length) h += '<div class="xp-c"><div class="xp-t">👤 ' + L('Persoane', 'People') + '</div>' + ps.map(i => pMiniI(i)).join('') + '</div>';
+  if (pl.length) h += '<button class="xp-c xp-b" data-xv="m"><i>📍</i><span><b>' + L('Hartă', 'Map') + '</b><small>' + pl.length + ' ' + L('locuri', 'places') + '</small></span></button>';
+  openSheet(L('Explorează', 'Explore') + ' · ' + label(g, l), h, body => {
+    body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => openWord(b.dataset.s, true, g));
+    body.querySelectorAll('[data-p]').forEach(x => x.onclick = () => openPerson(+x.dataset.p));
+    body.querySelectorAll('[data-xv]').forEach(b => b.onclick = () => { if (b.dataset.xv === 'c') openChronAtG(g); else { closeSheet(); openMap(pl, label(g, l), [r.b, r.c, pEncG(g)]); } });
+  }, sheetOpen());
+}
 function vLinks(body, g) {
   const box = body.querySelector('#vlinks'); if (!box) return;
   loadChron(() => loadPeople(() => loadGeo(() => {
     if (!box.isConnected) return; const ps = peopleInVerse(g), pl = placesInVerse(g), ci = chronItemFor(g), l = S.lang === 'en' ? 'en' : 'ro';
-    box.innerHTML = (ci ? '<button class="chip" data-vl="c">🕰 ' + L('Cronologie', 'Timeline') + ' <small>' + esc(String(ci[2][0]).slice(0, 26)) + '</small></button>' : '') +
-      (ps.length ? '<button class="chip" data-vl="p">👤 ' + L('Persoane', 'People') + ' <small>' + ps.length + '</small></button>' : '') +
-      (pl.length ? '<button class="chip" data-vl="m">📍 ' + L('Hartă', 'Map') + ' <small>' + pl.length + '</small></button>' : '');
-    box.onclick = e => { const b = e.target.closest('[data-vl]'); if (!b) return; const k = b.dataset.vl, r = ref(g);
-      if (k === 'c') openChronAtG(g);
-      else if (k === 'p') fnPop(b, '<div class="fn-h">' + L('Persoane în acest verset', 'People in this verse') + '</div>' + ps.map(i => pMiniI(i)).join(''), pop => pop.querySelectorAll('[data-p]').forEach(x => x.onclick = () => { pop.remove(); openPerson(+x.dataset.p); }));
-      else if (k === 'm') { closeSheet(); openMap(pl, label(g, l), [r.b, r.c, pEncG(g)]); } };
+    const n = (ci ? 1 : 0) + (ps.length ? 1 : 0) + (pl.length ? 1 : 0);
+    box.innerHTML = '<button class="chip" data-vl="x">🧭 ' + L('Explorează', 'Explore') + ' <small>' + L('original', 'original') + (n ? ' · ' + (ci ? L('cronologie', 'timeline') + ' ' : '') + (ps.length ? L('persoane', 'people') + ' ' : '') + (pl.length ? L('hartă', 'map') : '') : '') + '</small></button>';
+    box.onclick = e => { const b = e.target.closest('[data-vl]'); if (b) openExplore(g, ci, ps, pl); };
   })));
 }
 function openVerse(g, push, focus, tapped) {
