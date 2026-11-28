@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.5';
+const APP_VER = '9.6';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -906,7 +906,8 @@ window.addEventListener('orientationchange', () => setTimeout(() => { H = window
 
 function haptic() { hap(2); }
 function hap(k) { if (!S.haptics) return; try { if (A && A.hapticKind) A.hapticKind(k); else if (A && A.haptic) A.haptic(); else if (navigator.vibrate) navigator.vibrate(k === 1 ? 18 : 6); } catch (e) {} }
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1600); }
+function toastUndo(m, undo) { const t = $('#toast'); t.innerHTML = '<span></span> <button class="tundo">' + L('Anulează', 'Undo') + '</button>'; t.firstChild.textContent = m; t.classList.add('show', 'act'); clearTimeout(t._t); const hide = () => { t.classList.remove('show', 'act'); }; t.querySelector('.tundo').onclick = () => { undo(); hide(); }; t._t = setTimeout(hide, 5000); }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('act'); t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1600); }
 function curG() { const it = itemAt(cur()); return it ? it.g : 0; }
 function refresh() { slots.forEach(s => s._key = null); layout(0, false); }
 
@@ -919,7 +920,7 @@ function doubleLike(x, y) {
 function act(a) {
   const g = curG();
   if (a === 'save') { openSaveTo(g); hap(1); return; }
-  if (a === 'like') { if (S.liked[g]) { delete S.liked[g]; hap(0); } else { S.liked[g] = Date.now(); hap(1); } persist(); refresh(); }
+  if (a === 'like') { if (S.liked[g]) { const was = S.liked[g]; delete S.liked[g]; hap(0); toastUndo(L('Scos de la „Îmi place”', 'Removed from likes'), () => { S.liked[g] = was; persist(); refresh(); }); } else { S.liked[g] = Date.now(); hap(1); } persist(); refresh(); }
   else if (a === 'save') { if (S.saved[g]) { delete S.saved[g]; toast(T('Scos din salvate')); } else { S.saved[g] = Date.now(); haptic(); toast(T('Salvat')); } persist(); refresh(); }
   else if (a === 'ctx') openChapter(g);
   else if (a === 'share') share(g);
@@ -1087,7 +1088,7 @@ function openSaveTo(g, push) {
     const mk = () => { const v = body.querySelector('#ncn').value.trim(); if (!v) { body.querySelector('#ncn').focus(); return; } const c = { id: 'c' + Date.now(), name: v, items: {} }; c.items[g] = Date.now(); S.cols.unshift(c); S.lastCol = c.id; persist(); haptic(); toast(L('Colecția „' + v + '” a fost creată', 'Collection “' + v + '” created')); sheetStack.pop(); openSaveTo(g, true); };
     body.querySelector('#ncb').onclick = mk;
     body.querySelector('#ncn').onkeydown = e => { if (e.key === 'Enter') mk(); };
-    body.querySelector('#unsv').onclick = () => { unsaveVerse(g); toast(L('Scos din salvate', 'Removed from saved')); sheetBack(); };
+    body.querySelector('#unsv').onclick = () => { const was = S.saved[g], cs = S.cols.filter(c => c.items[g]).map(c => [c, c.items[g]]); unsaveVerse(g); toastUndo(L('Scos din salvate', 'Removed from saved'), () => { if (was) S.saved[g] = was; cs.forEach(([c, v]) => c.items[g] = v); persist(); refresh(); }); sheetBack(); };
   }, push || sheetOpen());
 }
 function openSaved(which) {
@@ -2673,6 +2674,7 @@ function crAdj(y) { if (!CR.late || CR.mode !== 'm') return y; if (y < -1446) re
 function crA(it, y) { return it[5] === 'W' ? y : crAdj(y); }
 function crYear(y) { if (CR.mode === 'g') return L('anul ', 'year ') + Math.round(y) + L(' al lumii', ' AM'); y = Math.round(y); return y < 0 ? -y + L(' î.Hr.', ' BC') : y + L(' d.Hr.', ' AD'); }
 function crItems() { return CR.mode === 'g' ? CHRON.gi : CHRON.it; }
+const CR_F = { all: [L('Toate', 'All'), null], ev: [L('Evenimente', 'Events'), 'E'], ppl: [L('Oameni', 'People'), 'PN'], kg: [L('Regi', 'Kings'), 'UJI'], pr: [L('Prooroci', 'Prophets'), 'R'], wd: [L('Lume', 'World'), 'WX'] };
 const CR_G = { '*': ['Cronologie biblică · Geneza – Apocalipsa', 'Biblical timeline · Genesis – Revelation'], E: ['Evenimente biblice', 'Biblical events'], W: ['Istoria lumii · în același timp', 'World history · at the same time'], P: ['Patriarhi, conducători, judecători', 'Patriarchs, leaders, judges'], U: ['Regatul unit', 'United kingdom'], J: ['Împărații lui Iuda', 'Kings of Judah'], I: ['Împărații lui Israel', 'Kings of Israel'], R: ['Prooroci', 'Prophets'], X: ['Imperii și conducători străini', 'Empires and foreign rulers'], N: ['Noul Testament', 'New Testament'] };
 const CR_CAT = { A: ['confirmat de surse externe', 'confirmed by outside sources'], B: ['calculat din textul biblic', 'calculated from the biblical text'], C: ['reconstrucție academică', 'scholarly reconstruction'], D: ['aproximare / ipoteză', 'approximation / hypothesis'], E: ['disputat / necunoscut', 'disputed / unknown'] };
 function crRange() { return CR.mode === 'g' ? [-60, 2230] : [-2250, 120]; }
@@ -2688,6 +2690,7 @@ function crRender() {
   for (let y = Math.ceil(Y0 / st) * st; y <= Y1; y += st) a += '<i class="cr-t" style="left:' + crX(y).toFixed(1) + 'px"><b>' + (CR.mode === 'g' ? y : y < 0 ? -y : y === 0 ? '0' : y) + '</b></i>';
   if (CR.mode === 'm') a += '<i class="cr-bcad" style="left:' + crX(0).toFixed(1) + 'px">' + L('î.Hr. | d.Hr.', 'BC | AD') + '</i>';
   ax.style.width = W + 'px'; ax.innerHTML = a;
+  const mm = $('#crMm'); if (mm) { mm.dataset.w = W; mm.innerHTML = eras.map(([n, p, s0, e0], k) => { const x0 = crX(crAdj(s0)), x1 = crX(crAdj(e0)); return '<i class="e' + (k % 4) + '" style="left:' + (x0 / W * 100).toFixed(2) + '%;width:' + (Math.max(2, x1 - x0) / W * 100).toFixed(2) + '%"></i>'; }).join('') + '<b class="v"></b>'; }
   // groups
   const its = crItems(), order = ['*'];
   let h = '';
@@ -2704,7 +2707,7 @@ function crRender() {
     if (!els.length) return;
     h += '<div class="cr-g" style="height:' + (lanes.length * 26 + 26) + 'px;width:' + W + 'px"><div class="cr-gh">' + L(CR_G[gk][0], CR_G[gk][1]) + '</div>' +
       els.map(([i, x0, x1, ln, inside, ev]) => { const it = its[i];
-        const cls = 'cr-i t' + it[4] + ' c' + it[6] + (it[5] === 'J' ? ' kJ' : it[5] === 'I' ? ' kI' : it[5] === 'W' ? ' kW' : '') + (it[10] ? ' ca' : '') + (CR.sel === i ? ' on' : '');
+        const cls = 'cr-i t' + it[4] + ' c' + it[6] + (it[5] === 'J' ? ' kJ' : it[5] === 'I' ? ' kI' : it[5] === 'W' ? ' kW' : '') + (it[10] ? ' ca' : '') + (CR.sel === i ? ' on' : '') + (CR.filt && CR_F[CR.filt] && CR_F[CR.filt][1] && CR_F[CR.filt][1].indexOf(it[5]) < 0 ? ' dim' : '');
         return '<button class="' + cls + '" data-ci="' + i + '" style="top:' + (22 + ln * 26) + 'px;left:' + (ev ? x0 - 6 : x0).toFixed(1) + 'px;' + (ev ? '' : 'width:' + (x1 - x0).toFixed(1) + 'px') + '">' + (ev ? '<i class="cr-dot"></i>' : '') + '<span class="' + (inside ? 'in' : 'out') + '" title="' + esc(it[0]) + '">' + esc(it[0]) + '</span></button>'; }).join('') + '</div>';
   });
   let gl = '';
@@ -2721,6 +2724,7 @@ function crZoomTo(ns, cx) {
 function crSync() {
   const sc = $('#crSc'), ax = $('#crAxIn'); if (!sc || !ax) return;
   const L0 = sc.scrollLeft; ax.style.transform = 'translateX(' + (-L0) + 'px)';
+  const mmv = document.querySelector('#crMm .v'), mw = +($('#crMm') || {}).dataset.w; if (mmv && mw) { mmv.style.left = (L0 / mw * 100) + '%'; mmv.style.width = Math.min(100, sc.clientWidth / mw * 100) + '%'; }
   ax.querySelectorAll('.cr-era').forEach(e => { const sp = e.firstChild; if (!sp) return; const x = e.offsetLeft, w = e.offsetWidth, sw = sp.offsetWidth + 12; const d = Math.max(0, Math.min(L0 - x, w - sw)); sp.style.transform = d ? 'translateX(' + d + 'px)' : ''; });
 }
 function crGoYear(y, flash) { const sc = $('#crSc'); if (!sc) return; sc.scrollTo({ left: crX(crAdj(y)) - sc.clientWidth / 2, behavior: 'smooth' }); }
@@ -2790,6 +2794,8 @@ function openChron(atYear) {
       '<div class="cr-bar"><div class="seg" id="crMode"><button data-m="m">' + L('Avraam → Apocalipsa', 'Abraham → Revelation') + '</button><button data-m="g">' + L('Geneza 1–11', 'Genesis 1–11') + '</button></div>' +
       '<div class="seg" id="crEx" title="' + L('Data Exodului', 'Exodus date') + '"><button data-x="0">' + L('Exod 1446', 'Exodus 1446') + '</button><button data-x="1">' + L('Exod c.1260', 'Exodus c.1260') + '</button></div>' +
       '</div>' +
+      '<div class="cr-flt" id="crFl" role="group" aria-label="' + L('Filtre', 'Filters') + '">' + Object.keys(CR_F).map(k => '<button data-f="' + k + '">' + CR_F[k][0] + '</button>').join('') + '</div>' +
+      '<div class="cr-mm" id="crMm" aria-label="' + L('Prezentare generală', 'Overview') + '"></div>' +
       '<div class="cr-ax"><div class="cr-axin" id="crAxIn"></div></div>' +
       '<div class="cr-sc" id="crSc"><div class="cr-in" id="crIn"></div></div><div class="cr-zm"><button id="crZi" aria-label="Zoom +">+</button><button id="crZo" aria-label="Zoom −">−</button></div>' +
       '<div class="cr-ft"><div class="cr-leg" id="crLeg"></div><span>' + L('Ciupește sau +/− pentru zoom · atinge un nume pentru detalii · atinge o epocă pentru toți oamenii ei', 'Pinch or +/− to zoom · tap a name for details · tap an era for all its people') + ' · <button class="cs" id="crSrc">* ' + L('surse și metodă', 'sources & method') + '</button></span></div>';
@@ -2800,6 +2806,10 @@ function openChron(atYear) {
     segs(); CR.sel = null; crRender();
     sc.scrollLeft = crX(crAdj(atYear != null && atYear !== 'g' ? atYear : CR.mode === 'g' ? 1000 : -1000)) - sc.clientWidth / 2; crSync();
     sc.addEventListener('scroll', crSync, { passive: true });
+    const fsync = () => el.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === (CR.filt || 'all')));
+    fsync(); el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { CR.filt = b.dataset.f; fsync(); crRender(); crSync(); hap(0); });
+    const mmEl = $('#crMm'), mmGo = e => { const r = mmEl.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); sc.scrollLeft = f * (+mmEl.dataset.w) - sc.clientWidth / 2; crSync(); };
+    mmEl.addEventListener('pointerdown', e => { mmGo(e); mmEl.setPointerCapture(e.pointerId); mmEl._d = 1; }); mmEl.addEventListener('pointermove', e => { if (mmEl._d) mmGo(e); }); mmEl.addEventListener('pointerup', () => { mmEl._d = 0; });
     $('#crX').onclick = e => { e.stopPropagation(); crClose(); };
     $('#crZi').onclick = () => crZoomTo(CR.sc * 1.6); $('#crZo').onclick = () => crZoomTo(CR.sc / 1.6);
     el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { CR.mode = b.dataset.m; CR.sel = null; segs(); crRender(); sc.scrollLeft = crX(CR.mode === 'g' ? 1000 : -1000) - sc.clientWidth / 2; crSync(); hap(0); });
