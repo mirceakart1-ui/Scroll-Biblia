@@ -1053,3 +1053,14 @@ html.hc .chip,html.hc .mitem,html.hc .btn.ghost{border:1px solid currentColor}
 .gd-w b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.65;margin-bottom:4px}
 .gd-d .btn{width:100%}
 #guideBack{position:fixed;left:14px;bottom:78px;z-index:101;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#ffd166;color:#1a1720;font-weight:650;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+
+/* verse "More" button and sheet */
+.chip.more small{opacity:.7;font-weight:400}
+.vm-b{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 14px;margin:8px 0;border:0;border-radius:16px;background:rgba(127,127,127,.13);color:inherit;text-align:left}
+.vm-b i{font-style:normal;font-size:24px}.vm-b span{flex:1;display:flex;flex-direction:column}.vm-b small{opacity:.65;margin-top:2px}.vm-b em{font-style:normal;opacity:.5;font-size:20px}
+.vm-x{display:flex;flex-wrap:wrap;gap:8px}
+
+.vchk .vnm{display:block;font-style:italic;opacity:.8}
+.mitem.vchk{display:block;text-align:left}.mitem.vchk>b,.mitem.vchk>small{display:block;margin-top:2px}
+
+.orow .oen .ron{font-style:normal;font-weight:500;color:#b8760c;margin-left:4px}
