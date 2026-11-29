@@ -1064,3 +1064,5 @@ html.hc .chip,html.hc .mitem,html.hc .btn.ghost{border:1px solid currentColor}
 .mitem.vchk{display:block;text-align:left}.mitem.vchk>b,.mitem.vchk>small{display:block;margin-top:2px}
 
 .orow .oen .ron{font-style:normal;font-weight:500;color:#b8760c;margin-left:4px}
+
+.wcard .wtr .wnm{font-size:1.15em;color:#ffd166}html.day .wcard .wtr .wnm{color:#9a5b00}
