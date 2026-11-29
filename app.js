@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.7';
+const APP_VER = '9.8';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1224,12 +1224,56 @@ function openTour(force) {
     ['👆', L('Citește cu degetul', 'Read with your thumb'), L('Trage în sus pentru următorul verset. Atinge o trimitere (ex. Ioan 1:1) ca să o deschizi.', 'Swipe up for the next verse. Tap a cross-reference (e.g. John 1:1) to open it.')],
     ['📖', L('Atinge orice cuvânt', 'Tap any word'), L('Vezi dicționarul biblic și cuvântul original din ebraică sau greacă, cu numărul Strong.', 'See the Bible dictionary and the original Hebrew or Greek word with its Strong number.')],
     ['🔍', L('O singură căutare', 'One search'), L('Caută versete, persoane, cronologie, dicționar și teme din același câmp.', 'Search verses, people, timeline, dictionary and topics from one box.')],
-    ['☰', L('Meniu și limbă', 'Menu and language'), L('Din meniu: Mod studiu, Cronologie, Planuri. Butonul RO/EN schimbă toată aplicația; ține-l apăsat pentru traduceri.', 'In the menu: Study mode, Timeline, Plans. The RO/EN button switches the whole app; long-press it for translations.')]
+    ['☰', L('Meniu și limbă', 'Menu and language'), L('Din meniu: Ghid complet, Mod studiu, Cronologie, Planuri. Butonul RO/EN schimbă toată aplicația; ține-l apăsat pentru traduceri.', 'In the menu: Full guide, Study mode, Timeline, Plans. The RO/EN button switches the whole app; long-press it for translations.')]
   ];
   let i = 0; const el = document.createElement('div'); el.id = 'tour'; document.body.appendChild(el);
   const done = () => { el.remove(); if (!force) { S.tour = 1; persist(); } };
   const draw = () => { const c = cards[i]; el.innerHTML = '<div class="tr-card" role="dialog" aria-modal="true"><div class="tr-ic">' + c[0] + '</div><h3>' + c[1] + '</h3><p>' + c[2] + '</p><div class="tr-dots">' + cards.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div><div class="tr-bt"><button class="btn ghost" id="trSk">' + L('Sari', 'Skip') + '</button><button class="btn" id="trNx">' + (i === cards.length - 1 ? L('Gata', 'Done') : L('Înainte', 'Next')) + '</button></div></div>'; el.querySelector('#trSk').onclick = done; el.querySelector('#trNx').onclick = () => { if (i === cards.length - 1) done(); else { i++; draw(); } }; };
   draw();
+}
+
+/* ---------- full guide: what each feature does and a button that takes you there ---------- */
+function guideItems() {
+  const g = () => curG();
+  return [
+    ['sec', L('Citire', 'Reading')],
+    ['📖', L('Citește versete', 'Read verses'), L('Trage cu degetul în sus pentru următorul verset și în jos pentru cel dinainte. Sub verset vezi trimiterile (ex. Ioan 1:1): atinge-le ca să le deschizi.', 'Swipe up for the next verse and down for the previous one. Under the verse you see cross-references (e.g. John 1:1): tap one to open it.'), [L('Ești deja pe ecranul de citire.', 'You are already on the reading screen.')], L('Du-mă la citire', 'Take me to reading'), () => closeSheet()],
+    ['🔤', L('Atinge un cuvânt', 'Tap a word'), L('Atingi un cuvânt din verset și vezi cuvântul original din ebraică sau greacă, cu numărul Strong, și explicația lui din dicționar.', 'Tap a word in a verse to see the original Hebrew or Greek word with its Strong number, and its dictionary entry.'), [L('1. Atinge un cuvânt din verset.', '1. Tap a word in the verse.'), L('2. Citește explicația din fereastra care apare.', '2. Read the explanation in the window that opens.')], L('Du-mă la citire', 'Take me to reading'), () => { closeSheet(); toast(L('Atinge un cuvânt din verset', 'Tap a word in the verse')); }],
+    ['🧭', L('Explorează versetul', 'Explore the verse'), L('Butonul „Explorează” de sub verset arată cuvintele originale, locul din cronologie, persoanele și harta acelui verset, într-un singur loc.', 'The Explore button under a verse shows the original words, the place in the timeline, the people and the map for that verse, all in one place.'), [L('1. Atinge versetul curent.', '1. Tap the current verse.'), L('2. Atinge 🧭 Explorează.', '2. Tap 🧭 Explore.')], L('Deschide pentru versetul curent', 'Open for the current verse'), () => { closeSheet(); openVerse(g()); }],
+    ['♥', L('Îmi place și salvează', 'Like and save'), L('Inima marchează un verset drag. Semnul de carte îl salvează într-o colecție. Dacă greșești, apare butonul Anulează.', 'The heart marks a favorite. The bookmark saves it into a collection. If you slip, an Undo button appears.'), [L('Pe panoul din dreapta: ♥ Îmi place, 🔖 Salvează.', 'On the right panel: ♥ Like, 🔖 Save.')], L('Arată-mi salvatele', 'Show my saved'), () => openSaved('saved')],
+    ['⋯', L('Mai mult', 'More'), L('Distribuie versetul, copiază textul, citește tot capitolul sau alege o temă. Le găsești sub butonul „Mai mult” (⋯) din panoul din dreapta.', 'Share the verse, copy the text, read the whole chapter or choose a topic. They are under the “More” (⋯) button on the right panel.'), [], L('Deschide „Mai mult”', 'Open “More”'), () => { closeSheet(); openMore(g()); }],
+    ['🔍', L('Căutare', 'Search'), L('Un singur câmp caută versete, persoane, cronologie, dicționar și teme. Scrie cel puțin 3 litere.', 'One box searches verses, people, timeline, dictionary and topics. Type at least 3 letters.'), [L('Lupa 🔍 din dreapta sus.', 'The 🔍 magnifier at the top right.')], L('Deschide căutarea', 'Open search'), () => { closeSheet(); openSearch(); }],
+    ['sec', L('Studiu', 'Study')],
+    ['🕰', L('Cronologie biblică', 'Biblical timeline'), L('O singură linie de la Geneza la Apocalipsa. Ciupește sau folosește +/− pentru zoom, atinge un nume pentru detalii, folosește filtrele ca să estompezi ce nu te interesează.', 'One line from Genesis to Revelation. Pinch or use +/− to zoom, tap a name for details, use the filters to dim what you do not need.'), [L('Meniu ☰ → Cronologie biblică.', 'Menu ☰ → Biblical timeline.'), L('Bara colorată de sus te duce rapid în orice epocă.', 'The colored bar at the top jumps to any era.')], L('Deschide cronologia', 'Open the timeline'), () => { closeSheet(); openChron(); }],
+    ['📚', L('Dicționar biblic', 'Bible dictionary'), L('Mii de articole (Easton, Hitchcock), traduse în română. Cauți un nume sau un cuvânt și citești explicația.', 'Thousands of entries (Easton, Hitchcock), translated into Romanian. Search a name or word and read the entry.'), [L('Meniu ☰ → Citire și studiu → Dicționar.', 'Menu ☰ → Reading & study → Dictionary.')], L('Deschide dicționarul', 'Open the dictionary'), () => openDictSearch()],
+    ['🏷', L('Biblia pe teme', 'Bible by topic'), L('Versete grupate pe teme (Nave): de exemplu iertare, rugăciune, credință.', 'Verses grouped by topic (Nave): for example forgiveness, prayer, faith.'), [L('Meniu ☰ → Citire și studiu → Biblia pe teme.', 'Menu ☰ → Reading & study → Bible by topic.')], L('Deschide temele', 'Open topics'), () => openNaveSearch()],
+    ['✡', L('Numele lui Dumnezeu', 'Names of God'), L('Numele și titlurile lui Dumnezeu din Scriptură, cu sensul lor.', 'The names and titles of God in Scripture, with their meaning.'), [L('Meniu ☰ → Citire și studiu → Numele lui Dumnezeu.', 'Menu ☰ → Reading & study → Names of God.')], L('Deschide', 'Open'), () => openGodNames()],
+    ['✍', L('Mod studiu și notițe', 'Study mode and notes'), L('Scrii notițe cu versete incluse, pe foi separate. Le descarci ca document Word (.doc), o foaie sau toate.', 'Write notes with verses included, on separate sheets. Download them as a Word (.doc) file, one sheet or all.'), [L('Meniu ☰ → Mod studiu · notițe.', 'Menu ☰ → Study mode · notes.'), L('Titlul foii → „Foile mele” → ⬇.', 'Sheet title → “My sheets” → ⬇.')], L('Deschide modul studiu', 'Open study mode'), () => { closeSheet(); openStudy(); }],
+    ['sec', L('Obiceiuri', 'Habits')],
+    ['📅', L('Planuri de citire', 'Reading plans'), L('Planuri pe zile, inclusiv unul cronologic într-un an. Bifezi zilele citite, iar citirea audio bifează singură versetele și se oprește la finalul zilei.', 'Day-by-day plans, including a one-year chronological plan. You tick days as read, and audio reading ticks verses by itself and stops at the end of the day.'), [L('Rail stânga: 📅 Planuri.', 'Left rail: 📅 Plans.')], L('Deschide planurile', 'Open plans'), () => openPlans()],
+    ['🔊', L('Audio și somn', 'Audio and sleep'), L('Ascultă versetele cu voce. Temporizatorul de somn oprește singur audio și stinge ecranul.', 'Listen to verses with a voice. The sleep timer stops the audio and dims the screen by itself.'), [L('Rail dreapta: 🎧 Audio. Rail stânga: 🌙 Somn.', 'Right rail: 🎧 Audio. Left rail: 🌙 Sleep.')], L('Deschide somnul', 'Open sleep'), () => openSleep(true)],
+    ['📊', L('Statistici și progres', 'Stats and progress'), L('Zile la rând, versete citite azi și total. Un verset se numără după 3 secunde pe ecran.', 'Streak, verses read today and total. A verse counts after 3 seconds on screen.'), [L('Meniu ☰ → Statistici și progres.', 'Menu ☰ → Stats and progress.')], L('Deschide statisticile', 'Open stats'), () => openStats()],
+    ['sec', L('Personalizare', 'Personalize')],
+    ['🌐', L('Limbi și traduceri', 'Languages and translations'), L('Butonul RO/EN schimbă toată aplicația. Din Setări alegi traducerea (VDC, BTF, KJV, WEB…) pentru fiecare limbă.', 'The RO/EN button switches the whole app. In Settings you choose the translation (VDC, BTF, KJV, WEB…) for each language.'), [L('Setări → Limbi și traduceri → Traduceri.', 'Settings → Languages and translations → Translations.')], L('Alege traducerea', 'Choose translation'), () => openVersions()],
+    ['⚙', L('Setări', 'Settings'), L('Mărime text, spațiu între rânduri, contrast ridicat, aspect zi/noapte, voce, mementouri.', 'Text size, line spacing, high contrast, day/night look, voice, reminders.'), [L('Meniu ☰ → Setări.', 'Menu ☰ → Settings.')], L('Deschide setările', 'Open settings'), () => openSettings()],
+    ['☁', L('Progres între dispozitive', 'Progress across devices'), L('Exportă progresul într-un fișier și importă-l pe celălalt dispozitiv. Se adună, nu se șterge nimic.', 'Export your progress to a file and import it on the other device. It adds up; nothing is erased.'), [L('Setări → Sincronizare telefon ↔ PC.', 'Settings → Phone ↔ PC sync.')], L('Deschide sincronizarea', 'Open sync'), () => openSyncSetup()]
+  ];
+}
+function guidePill() {
+  let b = document.getElementById('guideBack'); if (b) b.remove();
+  b = document.createElement('button'); b.id = 'guideBack'; b.textContent = '← ' + L('Ghid', 'Guide'); document.body.appendChild(b);
+  const off = () => { b.remove(); clearTimeout(t); }, t = setTimeout(off, 25000);
+  b.onclick = () => { off(); closeSheet(); openGuide(); };
+}
+function openGuide() {
+  const it = guideItems();
+  let h = '<div class="gd-i">' + L('Alege o funcție: îți explic ce face și te duc direct în locul potrivit din aplicație.', 'Pick a feature: I explain what it does and take you straight to the right place in the app.') + '</div>';
+  it.forEach((x, k) => { h += x[0] === 'sec' ? '<div class="sec">' + x[1] + '</div>' : '<button class="mitem" data-g="' + k + '"><b>' + x[0] + ' ' + esc(x[1]) + '</b><small>›</small></button>'; });
+  openSheet(L('Ghid complet', 'Full guide'), h, body => body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    const x = it[+b.dataset.g];
+    const d = '<div class="gd-d"><div class="gd-ic">' + x[0] + '</div><h3>' + esc(x[1]) + '</h3><p>' + esc(x[2]) + '</p>' + (x[3].length ? '<div class="gd-w"><b>' + L('Unde găsești', 'Where to find it') + '</b>' + x[3].map(t => '<div>' + esc(t) + '</div>').join('') + '</div>' : '') + '<button class="btn" id="gdGo">' + esc(x[4]) + '</button></div>';
+    openSheet(x[1], d, b2 => { b2.querySelector('#gdGo').onclick = () => { x[5](); setTimeout(guidePill, 350); }; }, sheetOpen());
+  }));
 }
 
 /* ---------- study: verse sheet, cross references, original words ---------- */
@@ -2035,10 +2079,12 @@ function openMenu() {
     '<button class="mitem" data-m="stats">' + I.chart + T('Statistici și progres</button>') +
     (NOGATE ? '' : '<button class="mitem" data-m="block">' + I.shield + T('Blocare aplicații de scrolling<small>') + (hardUntil() > Date.now() ? T('🔒 până ') + hhmm(hardUntil()) : S.gate.on ? T('activă') : T('oprită')) + '</small></button>') +
     (WEB && !STANDALONE ? '<button class="mitem" data-m="inst">' + I.book + (UI_EN ? 'Install on iPhone' : 'Instalează pe iPhone') + '</button>' : '') +
+    '<button class="mitem" data-m="guide">' + I.book + L('Ghid complet', 'Full guide') + '<small>' + L('ce face fiecare funcție', 'what each feature does') + '</small></button>' +
     '<button class="mitem" data-m="set">' + I.gear + T('Setări</button>') +
     '<button class="mitem" data-m="priv">' + I.shield + T('Confidențialitate și siguranță</button>');
   openSheet('Scroll Biblia', h, body => (body.querySelector('.menu-stats').onclick = () => openStats(), body).querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
     const m = b.dataset.m;
+    if (m === 'guide') { openGuide(); return; }
     if (m === 'study') { closeSheet(); openStudy(); return; }
     if (m === 'chron') { closeSheet(); openChron(); return; }
     if (m === 'lib') { openLibMenu(); return; }
@@ -2164,13 +2210,14 @@ function openSettings() {
     '<div class="sec">' + L('Date', 'Data') + '</div>' +
     T('<div class="row"><span>Statistici zilnice</span><button class="btn ghost" id="reset" style="margin:0">Resetează</button></div>') +
     T('<div class="row"><span>Progresul în Biblie</span><button class="btn ghost" id="resetP" style="margin:0">Resetează</button></div>') +
-    '<div class="sec">' + L('Despre', 'About') + '</div>' + '<button class="mitem" id="toTour">👋 ' + L('Ghid rapid', 'Quick tour') + '<small>›</small></button>' +
+    '<div class="sec">' + L('Despre', 'About') + '</div>' + '<button class="mitem" id="toGuide">📘 ' + L('Ghid complet', 'Full guide') + '<small>›</small></button>' + '<button class="mitem" id="toTour">👋 ' + L('Ghid rapid', 'Quick tour') + '<small>›</small></button>' +
     '<button class="mitem" id="toPriv">' + I.shield + T('Confidențialitate și siguranță<small>›</small></button>') +
     T('<p class="about">Texte: Biblia Dumitru Cornilescu (română) și King James Version cu numere Strong (engleză). Dicționar: Strong’s Hebrew & Greek. Trimiteri: OpenBible.info (Treasury of Scripture Knowledge și voturi).<br>Totul se păstrează doar pe telefon; aplicația funcționează fără internet.</p>');
   openSheet(T('Setări'), h, body => {
     body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { S[b.dataset.k] = b.dataset.v; persist(); refresh(); openSettings(); });
     stBindAutoSeg(body);
     body.querySelector('#toVer').onclick = () => openVersions();
+    body.querySelector('#toGuide').onclick = () => openGuide();
     body.querySelector('#toTour').onclick = () => { closeSheet(); openTour(true); };
     body.querySelector('#toRem').onclick = () => openReminders();
     body.querySelectorAll('[data-lh]').forEach(b => b.onclick = () => { S.lh = +b.dataset.lh; persist(); applyA11y(); body.querySelectorAll('[data-lh]').forEach(x => x.classList.toggle('on', x === b)); });
@@ -3459,7 +3506,7 @@ try { if (!S.tour && !S.total && !(S.days && Object.keys(S.days).length > 1)) se
 try { const wm = document.createElement('div'); wm.id = 'verWm'; wm.textContent = 'V' + APP_VER; document.body.appendChild(wm); } catch (e) {}
 if (S.onv) { delete S.onv; persist(); }
 ['ro', 'en'].forEach(l => { const v = (S.ver || {})[l]; if (v && VVAR[v]) loadVer(v, () => refresh()); });
-window.__t = { openSettings, rc: () => readCount, ttsStart, openVersions, curVer, alignRo, loadAlign, openNave, openGodNames, loadNave, openDict, openDictSearch, dMatch, dVerse, loadDict, openChron, crZoomTo, openPerson, openMap, loadGeo, placesInChapter, loadPeople, openCtx, placeCard, stNavGo: g => { STUDY.g = g; STUDY.sel = []; stRenderBible(); }, G, stStrongPv, openWord, openStudy, closeStudy, stInsert, closeSheet, closePlans, openPlanDetail, openVerse, openWord, requestA11y }; window.__dbg = () => ({ mode, fy: FY.i, n: FY.items.length, pl: PL.i, wl: wheelLock - Date.now() }); syncGate(); try { A && A.ready && A.ready(); } catch (e) {}
+window.__t = { openSettings, openGuide, rc: () => readCount, ttsStart, openVersions, curVer, alignRo, loadAlign, openNave, openGodNames, loadNave, openDict, openDictSearch, dMatch, dVerse, loadDict, openChron, crZoomTo, openPerson, openMap, loadGeo, placesInChapter, loadPeople, openCtx, placeCard, stNavGo: g => { STUDY.g = g; STUDY.sel = []; stRenderBible(); }, G, stStrongPv, openWord, openStudy, closeStudy, stInsert, closeSheet, closePlans, openPlanDetail, openVerse, openWord, requestA11y }; window.__dbg = () => ({ mode, fy: FY.i, n: FY.items.length, pl: PL.i, wl: wheelLock - Date.now() }); syncGate(); try { A && A.ready && A.ready(); } catch (e) {}
 setTimeout(() => loadLex(), 2500);
 })();
 

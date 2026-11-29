@@ -1044,3 +1044,12 @@ html.hc .muted,html.hc .hint,html.hc small,html.hc .pos,html.hc .ref{opacity:1!i
 html.hc.day body,html.hc.day #sheet,html.hc.day .card{color:#000}
 html.hc.day .muted,html.hc.day .hint,html.hc.day small,html.hc.day .pos,html.hc.day .ref{color:#222}
 html.hc .chip,html.hc .mitem,html.hc .btn.ghost{border:1px solid currentColor}
+
+/* full guide */
+.gd-i{font-size:14px;opacity:.75;margin:4px 2px 8px;line-height:1.45}
+.gd-d{text-align:center;padding:6px 4px 12px}.gd-ic{font-size:44px}.gd-d h3{margin:6px 0 8px;font-size:20px}
+.gd-d p{line-height:1.55;font-size:15px;text-align:left;margin:0 0 12px}
+.gd-w{background:rgba(127,127,127,.13);border-radius:14px;padding:10px 14px;text-align:left;font-size:14px;line-height:1.5;margin-bottom:16px}
+.gd-w b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.65;margin-bottom:4px}
+.gd-d .btn{width:100%}
+#guideBack{position:fixed;left:14px;bottom:78px;z-index:101;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#ffd166;color:#1a1720;font-weight:650;box-shadow:0 4px 16px rgba(0,0,0,.3)}
