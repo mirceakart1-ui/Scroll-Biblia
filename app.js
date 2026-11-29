@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.6';
+const APP_VER = '9.7';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -906,6 +906,8 @@ window.addEventListener('orientationchange', () => setTimeout(() => { H = window
 
 function haptic() { hap(2); }
 function hap(k) { if (!S.haptics) return; try { if (A && A.hapticKind) A.hapticKind(k); else if (A && A.haptic) A.haptic(); else if (navigator.vibrate) navigator.vibrate(k === 1 ? 18 : 6); } catch (e) {} }
+function applyA11y() { const r = document.documentElement; r.style.setProperty('--lh', S.lh || 1.46); r.classList.toggle('hc', !!S.hc); }
+applyA11y();
 function toastUndo(m, undo) { const t = $('#toast'); t.innerHTML = '<span></span> <button class="tundo">' + L('Anulează', 'Undo') + '</button>'; t.firstChild.textContent = m; t.classList.add('show', 'act'); clearTimeout(t._t); const hide = () => { t.classList.remove('show', 'act'); }; t.querySelector('.tundo').onclick = () => { undo(); hide(); }; t._t = setTimeout(hide, 5000); }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('act'); t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1600); }
 function curG() { const it = itemAt(cur()); return it ? it.g : 0; }
@@ -1208,7 +1210,7 @@ function searchMore(res, s) {
     box.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => DICT_E[b.dataset.sd] ? openDict(b.dataset.sd, true) : dictPop(b, { hw: b.dataset.sd }));
     box.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => openNave(b.dataset.sn, true));
   };
-  const arr = x => x ? [x] : [];
+  box.innerHTML = '<div class="hint">' + L('Se caută și în persoane, cronologie, dicționar, teme…', 'Also searching people, timeline, dictionary, topics…') + '</div>';
   loadPeople(() => { if (window.PEOPLE) { const ps = PEOPLE.map((p, i) => [p, i]).filter(([p]) => p.c && (nz(p.n).includes(v) || nz(p.e).includes(v))).sort((a, b) => b[0].c - a[0].c).slice(0, 4); parts.p = ps.map(([p, i]) => row('data-sp="' + i + '"', '👤', UI_EN ? (p.e || p.n) : p.n, '')); }
     loadChron(() => { crLang(); const its = CHRON.it; const hit = []; its.forEach((it, i) => { if (hit.length < 4 && nz(it[0]).includes(v)) hit.push(row('data-sc="' + i + '"', '🕰', it[0], crYear(it[2]))); }); parts.c = hit; paint();
       loadDict(err => { if (!err && window.DICT_E) { const keys = Object.keys(DICT_E).concat(Object.keys(DICT_H || {}).filter(k => !DICT_E[k])); const hit = []; for (const k of keys) { if (hit.length >= 4) break; if (dNorm(k).startsWith(dv) || dNorm(dTitle(k)).startsWith(dv)) hit.push(row('data-sd="' + esc(k) + '"', '📚', dTitle(k), (dMean(k) || '').slice(0, 40))); } parts.d = hit; paint(); }
@@ -2147,6 +2149,8 @@ function openSettings() {
     '<div class="row"><span>' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</span>' + seg('lang', [['ro', T('Română')], ['en', 'English'], ['both', T('Ambele')]]) + '</div>' +
     '<div class="row"><span>' + L('Aspect', 'Appearance') + '</span><div class="seg">' + [['auto', L('Automat', 'Auto')], ['day', L('Zi', 'Day')], ['night', L('Noapte', 'Night')]].map(([v, t]) => '<button data-md="' + v + '" class="' + ((S.mode || 'auto') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     T('<div class="row"><span>Mărime text</span><input type="range" id="fs" min="0.8" max="1.4" step="0.05" value="') + S.fs + '"></div>' +
+    '<div class="row"><span>' + L('Spațiu între rânduri', 'Line spacing') + '</span><div class="seg">' + [['1.3', L('Strâns', 'Tight')], ['1.46', L('Normal', 'Normal')], ['1.7', L('Larg', 'Relaxed')]].map(([v, t]) => '<button data-lh="' + v + '" class="' + (String(S.lh || 1.46) === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
+    '<div class="row"><span>' + L('Contrast ridicat', 'High contrast') + '</span><button class="sw ' + (S.hc ? 'on' : '') + '" id="hcsw" role="switch" aria-checked="' + (S.hc ? 'true' : 'false') + '"></button></div>' +
     '<button class="mitem" id="toVoice">' + I.speaker + T('Voce pentru citire<small>›</small></button>') +
     '<div class="row"><span>' + L('Mod studiu la pornire', 'Study mode on start') + '</span>' + stAutoSeg() + '</div>' +
     T('<div class="row"><span>Vibrație la atingere</span><button class="sw ') + (S.haptics ? 'on' : '') + '" id="hap"></button></div>' +
@@ -2169,6 +2173,8 @@ function openSettings() {
     body.querySelector('#toVer').onclick = () => openVersions();
     body.querySelector('#toTour').onclick = () => { closeSheet(); openTour(true); };
     body.querySelector('#toRem').onclick = () => openReminders();
+    body.querySelectorAll('[data-lh]').forEach(b => b.onclick = () => { S.lh = +b.dataset.lh; persist(); applyA11y(); body.querySelectorAll('[data-lh]').forEach(x => x.classList.toggle('on', x === b)); });
+    body.querySelector('#hcsw').onclick = e => { S.hc = !S.hc; e.target.classList.toggle('on', S.hc); e.target.setAttribute('aria-checked', S.hc ? 'true' : 'false'); persist(); applyA11y(); };
     body.querySelector('#fs').oninput = e => { S.fs = +e.target.value; persist(); refresh(); };
     const tb = body.querySelector('#toBlock'); tb && (tb.onclick = () => openBlock());
     body.querySelector('#toVoice').onclick = () => openVoicePicker();
@@ -3448,11 +3454,12 @@ window.addEventListener('resize', () => { if (STUDY.open) { $('#study').classNam
 updateTopicTab(); setMode('read'); window.__ready = true; try { stAutoStart(); } catch (e) {}
 if (WEB && 'serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 if (WEB && IOS && !STANDALONE && !S.instHint) { S.instHint = 1; persist(); setTimeout(() => toast(UI_EN ? 'Tip: ☰ → Install on iPhone' : 'Sfat: ☰ → Instalează pe iPhone'), 2500); }
+try { const tt = $('#toast'); tt && tt.setAttribute('role', 'status'); tt && tt.setAttribute('aria-live', 'polite'); const sh = $('#sheet'); sh && (sh.setAttribute('role', 'dialog'), sh.setAttribute('aria-modal', 'true')); const bs = $('#btnSearch'); bs && bs.setAttribute('aria-label', L('Caută', 'Search')); const bu = $('#btnUiLang'); bu && bu.setAttribute('aria-label', L('Schimbă limba aplicației', 'Switch app language')); document.querySelectorAll('#sheet .x, #scrim').forEach(x => x.setAttribute('aria-hidden', 'true')); } catch (e) {}
 try { if (!S.tour && !S.total && !(S.days && Object.keys(S.days).length > 1)) setTimeout(() => openTour(), 1200); else if (!S.tour) { S.tour = 1; persist(); } } catch (e) {}
 try { const wm = document.createElement('div'); wm.id = 'verWm'; wm.textContent = 'V' + APP_VER; document.body.appendChild(wm); } catch (e) {}
 if (S.onv) { delete S.onv; persist(); }
 ['ro', 'en'].forEach(l => { const v = (S.ver || {})[l]; if (v && VVAR[v]) loadVer(v, () => refresh()); });
-window.__t = { rc: () => readCount, ttsStart, openVersions, curVer, alignRo, loadAlign, openNave, openGodNames, loadNave, openDict, openDictSearch, dMatch, dVerse, loadDict, openChron, crZoomTo, openPerson, openMap, loadGeo, placesInChapter, loadPeople, openCtx, placeCard, stNavGo: g => { STUDY.g = g; STUDY.sel = []; stRenderBible(); }, G, stStrongPv, openWord, openStudy, closeStudy, stInsert, closeSheet, closePlans, openPlanDetail, openVerse, openWord, requestA11y }; window.__dbg = () => ({ mode, fy: FY.i, n: FY.items.length, pl: PL.i, wl: wheelLock - Date.now() }); syncGate(); try { A && A.ready && A.ready(); } catch (e) {}
+window.__t = { openSettings, rc: () => readCount, ttsStart, openVersions, curVer, alignRo, loadAlign, openNave, openGodNames, loadNave, openDict, openDictSearch, dMatch, dVerse, loadDict, openChron, crZoomTo, openPerson, openMap, loadGeo, placesInChapter, loadPeople, openCtx, placeCard, stNavGo: g => { STUDY.g = g; STUDY.sel = []; stRenderBible(); }, G, stStrongPv, openWord, openStudy, closeStudy, stInsert, closeSheet, closePlans, openPlanDetail, openVerse, openWord, requestA11y }; window.__dbg = () => ({ mode, fy: FY.i, n: FY.items.length, pl: PL.i, wl: wheelLock - Date.now() }); syncGate(); try { A && A.ready && A.ready(); } catch (e) {}
 setTimeout(() => loadLex(), 2500);
 })();
 

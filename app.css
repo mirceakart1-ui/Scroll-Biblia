@@ -1034,3 +1034,13 @@ html.day #toast .tundo{color:#9a5b00}
 .chip,.mitem,.orow,.seg button,.btn{min-height:44px}
 .fn-r,.fn-more{min-height:44px}
 #chron .seg button,#chron .btn{min-height:0}
+#chron .cr-flt{flex-wrap:wrap;overflow:visible}#chron .cr-flt button{min-height:34px;padding:0 12px}
+
+.verse{line-height:var(--lh,1.46)}.verse2{line-height:calc(var(--lh,1.46) + .04)}
+button:focus-visible,[role=button]:focus-visible,input:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+html.hc{--hc:1}
+html.hc body,html.hc #sheet,html.hc .card{color:#fff}
+html.hc .muted,html.hc .hint,html.hc small,html.hc .pos,html.hc .ref{opacity:1!important;color:#e8e6ef}
+html.hc.day body,html.hc.day #sheet,html.hc.day .card{color:#000}
+html.hc.day .muted,html.hc.day .hint,html.hc.day small,html.hc.day .pos,html.hc.day .ref{color:#222}
+html.hc .chip,html.hc .mitem,html.hc .btn.ghost{border:1px solid currentColor}
