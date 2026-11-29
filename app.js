@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.9';
+const APP_VER = '9.10';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1736,14 +1736,20 @@ function enAlign(g, word) {
   while ((m = TAGRE.exec(raw))) { for (const x of m[1].toLowerCase().split(/\s+/)) { const y = x.replace(/[^a-z]/g, ''); if (y === w || (y.length >= 4 && w.length >= 4 && y.slice(0, 5) === w.slice(0, 5)) || (dLemma(y) && dLemma(y) === lw)) { const n = m[2].split('.').filter(z => z !== '853')[0]; if (n) return P + n; } } }
   return null;
 }
+function wordName(code, e, g) {
+  /* name of the word in Romanian or English: a person's name if one is linked, else the first short meaning */
+  try { if (window.PEOPLE) { const i = personFor(code, g); if (i >= 0) { const p = PEOPLE[i]; return pShort(UI_EN ? (p.e || p.n) : p.n); } } } catch (x) {}
+  let d = shortDef(e, code) || ''; d = d.split(/\s[-–]\s|[;,(:]/)[0].replace(/[.\s]+$/, '').trim(); if (d.length > 32) d = d.slice(0, 30).replace(/\s\S*$/, '') + '…'; return d;
+}
 function openWord(code, push, fromG) {
   if (!window.LEX_H) { loadLex(() => openWord(code, push, fromG)); return; }
+  if (!window.PEOPLE && typeof loadPeople === 'function') { loadPeople(() => openWord(code, push, fromG)); return; }
   const e = lexEntry(code); const l = S.lang === 'en' ? 'en' : 'ro';
   if (!e) { toast(T('Intrare negăsită: ') + code); return; }
   const heb = code[0] === 'H';
   const linkify = t => esc(t).replace(/\b([HG])(\d{1,4})\b/g, '<a data-s="$1$2">$1$2</a>');
   const oc = occurrences(code);
-  let h = '<div class="wcard"><div class="wor ' + (heb ? 'heb' : 'grk') + '">' + esc(e[0]) + '</div><div class="wtr">' + esc(e[1]) + (e[2] ? ' · <i>' + esc(e[2]) + '</i>' : '') + '</div><div class="wmeta">' + (heb ? T('Ebraică (VT)') : T('Greacă (NT)')) + T(' · Strong ') + code + T(' · apare în ') + oc.gs.length + T(' versete</div></div>');
+  let h = '<div class="wcard"><div class="wor ' + (heb ? 'heb' : 'grk') + '">' + esc(e[0]) + '</div><div class="wtr"><b class="wnm">' + esc(wordName(code, e, fromG)) + '</b> · ' + esc(e[1]) + (e[2] ? ' · <i>' + esc(e[2]) + '</i>' : '') + '</div><div class="wmeta">' + (heb ? T('Ebraică (VT)') : T('Greacă (NT)')) + T(' · Strong ') + code + T(' · apare în ') + oc.gs.length + T(' versete</div></div>');
   h += personMini(code, fromG) + placeCard(code);
   h += '<button class="btn ghost" id="wnt">' + I.pen + ' ' + L('Pune explicația în notițe', 'Add explanation to notes') + '</button>';
   h += T('<div class="sec">Semnificație și origine</div><p class="wdef">') + linkify(meaning(code, e) || '—') + '</p>';
@@ -1752,7 +1758,7 @@ function openWord(code, push, fromG) {
   if (oc.words.length) h += T('<div class="sec">Cuvinte englezești folosite</div><div class="chips big">') + oc.words.slice(0, 14).map(([w, c]) => '<span class="chip ghost">' + esc(w) + ' <b>' + c + '</b></span>').join('') + '</div>';
   h += T('<div class="sec">Unde mai apare</div>') + listItems(oc.gs.slice(0, 60), T('Nicio apariție.'), false);
   if (oc.gs.length > 60) h += T('<div class="hint">Primele 60 din ') + oc.gs.length + '.</div>';
-  openSheet((heb ? T('Ebraică · ') : T('Greacă · ')) + e[1], h, body => {
+  openSheet((heb ? T('Ebraică · ') : T('Greacă · ')) + wordName(code, e, fromG) + ' · ' + e[1], h, body => {
     body.querySelector('#wnt').onclick = () => stAddFromSheet({ type: 'w', code, g: fromG }); bindUrls(body); fillPersonMini(body); body.addEventListener('click', ev => { const pm = ev.target.closest('.pp-mini[data-p]'); if (pm) openPerson(+pm.dataset.p); });
     body.querySelectorAll('a[data-s]').forEach(a => a.onclick = () => openWord(a.dataset.s, true));
     loadExt(() => { const w = body.querySelector('#wext'); if (!w) return; w.innerHTML = extHtml(code); bindExt(w, code, 'sheet'); });
