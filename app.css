@@ -1066,3 +1066,11 @@ html.hc .chip,html.hc .mitem,html.hc .btn.ghost{border:1px solid currentColor}
 .orow .oen .ron{font-style:normal;font-weight:500;color:#b8760c;margin-left:4px}
 
 .wcard .wtr .wnm{font-size:1.15em;color:#ffd166}html.day .wcard .wtr .wnm{color:#9a5b00}
+.qforms{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.qforms .chip{padding:6px 10px;border-radius:14px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font-size:13px}
+.sm .mitem.fam{padding-left:22px;opacity:.92}
+.sm .mitem .heb,.sm .mitem .grk{font-size:1.1em}
+.qforms{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.qforms .chip{padding:6px 10px;border-radius:14px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font-size:13px}
+.sm .mitem.fam{padding-left:22px;opacity:.92}
+.sm .mitem .heb,.sm .mitem .grk{font-size:1.1em}
