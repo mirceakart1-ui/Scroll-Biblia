@@ -2,7 +2,7 @@
 <html lang="ro">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,viewport-fit=cover">
 <title>Scroll Biblia</title>
 <script>(function(){var m="auto";try{m=JSON.parse(localStorage.getItem("scrollBiblia.v1")||"{}").mode||"auto";}catch(e){}var d;try{d=window.Android&&Android.sysNight?Android.sysNight():matchMedia("(prefers-color-scheme: dark)").matches;}catch(e){d=true;}var day=m==="day"||(m==="auto"&&!d);document.documentElement.className="classic"+(day?" day":"")+(Math.min(innerWidth,innerHeight)>=600?" tab":"");})();</script>
 <meta name="theme-color" content="#0b0b10">
@@ -49,8 +49,7 @@
 
 <script src="meta.js"></script>
 <script src="ro_vdc.js"></script>
-<script src="en_kjv.js"></script>
-<script src="xref.js"></script>
+<script>/* the English KJV is loaded up front only when it is shown at start; otherwise app.js loads it in the background */(function(){var s={};try{s=JSON.parse(localStorage.getItem("scrollBiblia.v1")||"{}");}catch(e){}if(s.lang==="en"||s.lang==="both")document.write('<script src="en_kjv.js"><\/script>');})();</script>
 <script src="places.js"></script>
 <script src="context.js"></script>
 <script src="app.js"></script>

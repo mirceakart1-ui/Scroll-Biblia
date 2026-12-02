@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.15';
+const APP_VER = '9.16';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -65,7 +65,16 @@ function ref(g) {
 }
 const G = (b, c, v) => OFF[b][c] + v;
 const TAGRE = /\{([^|}]*)\|([\d.]+)\}/g;
-const rawv = (g, l) => { const r = ref(g); return BIB[l][r.b][r.c][r.v]; };
+/* the KJV and the cross-references load in the background after the first verse is on screen */
+const LAZY = {};
+function loadData(name, cb) {
+  const ok = { en: () => window.BIBLE_EN, xref: () => window.XREF }[name];
+  if (ok()) { cb && cb(); return; } if (LAZY[name]) { cb && LAZY[name].push(cb); return; }
+  LAZY[name] = cb ? [cb] : []; const sc = document.createElement('script'); sc.src = name === 'en' ? 'en_kjv.js' : 'xref.js';
+  sc.onload = () => { if (name === 'en') { BIB.en = window.BIBLE_EN; delete NORMC.en; } const c = LAZY[name] || []; LAZY[name] = null; c.forEach(f => { try { f(); } catch (e) {} }); try { refresh(); } catch (e) {} };
+  sc.onerror = () => { LAZY[name] = null; }; document.head.appendChild(sc);
+}
+const rawv = (g, l) => { const B = BIB[l]; if (!B) { if (l === 'en') loadData('en'); return ''; } const r = ref(g); return B[r.b][r.c][r.v]; };
 const txt = (g, l) => { const a = altv(g, l); return a != null ? a : l === 'en' ? rawv(g, 'en').replace(TAGRE, '$1') : rawv(g, l); };
 const isNT = g => ref(g).b >= 39;
 function rich(g, l) {
@@ -105,7 +114,27 @@ const I18N_PH = { 'Caută: cuvinte, carte, „Ioan 3:16”, „G25”': 'Search:
 function trTxt(t) { const k = t.trim(); if (!k) return t; const v = I18N[k]; return v == null ? t : t.replace(k, v); }
 function T(s) { if (!UI_EN || typeof s !== 'string') return s; return s.replace(/(^|>)([^<>]+)(?=<|$)/g, (m, a, t) => a + trTxt(t)).replace(/placeholder="([^"]*)"/g, (m, p) => 'placeholder="' + (I18N_PH[p] || p) + '"'); }
 let saveT = 0;
-function persist() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, 250); }
+/* study notes live in IndexedDB (no 5 MB localStorage limit); everything else stays in localStorage */
+const NDB = { db: null, ready: false, fallback: false };
+function idb(cb) { if (NDB.db) { cb(NDB.db); return; } try { const r = indexedDB.open('scrollBiblia', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { NDB.db = r.result; cb(NDB.db); }; r.onerror = () => cb(null); } catch (e) { cb(null); } }
+function saveState() {
+  /* notes are always copied to IndexedDB; they leave localStorage only when they grow past 1.5 MB */
+  const nj = JSON.stringify(S.notes || []), big = nj.length > 1.5e6, drop = NDB.ready && !NDB.fallback && big;
+  try { localStorage.setItem(KEY, JSON.stringify(S, function (k, v) { return drop && this === S && k === 'notes' ? undefined : v; })); } catch (e) {}
+  if (NDB.ready && !NDB.fallback) idb(db => { if (!db) return; try { db.transaction('kv', 'readwrite').objectStore('kv').put(JSON.parse(nj), 'notes'); } catch (e) {} });
+}
+idb(db => {
+  if (!db) { NDB.fallback = true; NDB.ready = true; return; }
+  try { const rq = db.transaction('kv').objectStore('kv').get('notes');
+    rq.onsuccess = () => { const v = rq.result; const had = JSON.stringify(S.notes || []);
+      const newest = a => Math.max(0, ...(a || []).map(n => n.u || 0));
+      if (Array.isArray(v) && v.length && (!S.notes || !S.notes.length || newest(v) > newest(S.notes))) S.notes = v; /* else keep localStorage's copy (first run after the update = migration) */
+      NDB.ready = true; saveState();
+      try { if (typeof STUDY !== 'undefined' && STUDY.open && had !== JSON.stringify(S.notes || [])) { closeStudy(); openStudy(); } } catch (e) {} };
+    rq.onerror = () => { NDB.fallback = true; NDB.ready = true; };
+  } catch (e) { NDB.fallback = true; NDB.ready = true; }
+});
+function persist() { clearTimeout(saveT); saveT = setTimeout(saveState, 250); }
 
 const pad = n => (n < 10 ? '0' : '') + n;
 const dayKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -172,13 +201,13 @@ function verseOfDay() {
 
 /* ---------- reading plans ---------- */
 const PLANS = [
-  { id: 'an', t: T('Biblia într-un an'), d: T('Toată Biblia, în ordine, ~3–4 capitole pe zi'), books: [0, 66], days: 365 },
+  { id: 'an', t: L('Biblia într-un an', 'The Bible in a year'), d: L('Toată Biblia, în ordine, ~3–4 capitole pe zi', 'The whole Bible in order, ~3–4 chapters a day'), books: [0, 66], days: 365 },
   { id: 'cron', t: L('Biblia cronologic într-un an', 'Chronological Bible in a year'), d: L('Toată Biblia în ordinea evenimentelor: Iov după Geneza 11, Psalmii lângă David, prorocii lângă împărații lor, epistolele în Faptele apostolilor', 'The whole Bible in the order events happened'), seq: [[0,1,11],[17,1,42],[0,12,50],[1,1,40],[2,1,27],[3,1,36],[4,1,34],[18,90,90],[5,1,24],[6,1,21],[7,1,4],[8,1,31],[12,1,10],[9,1,24],[12,11,29],[18,1,72],[10,1,11],[13,1,9],[19,1,31],[21,1,8],[20,1,12],[18,73,89],[10,12,22],[13,10,20],[11,1,8],[30,1,1],[28,1,3],[11,9,14],[13,21,25],[31,1,4],[29,1,9],[11,15,16],[13,26,28],[27,1,14],[22,1,39],[32,1,7],[11,17,20],[13,29,32],[18,91,110],[11,21,23],[13,33,35],[33,1,3],[35,1,3],[23,1,52],[34,1,3],[11,24,25],[13,36,36],[24,1,5],[25,1,48],[26,1,12],[22,40,66],[14,1,6],[36,1,2],[37,1,14],[18,111,150],[16,1,10],[14,7,10],[15,1,13],[38,1,4],[41,1,3],[39,1,4],[42,1,4],[40,1,16],[39,5,28],[41,4,24],[42,5,21],[43,1,14],[58,1,5],[47,1,6],[43,15,18],[51,1,5],[52,1,3],[43,19,19],[45,1,16],[46,1,13],[44,1,16],[43,20,28],[48,1,6],[49,1,4],[50,1,4],[56,1,1],[53,1,6],[55,1,3],[59,1,5],[57,1,13],[54,1,4],[60,1,3],[64,1,1],[61,1,5],[62,1,1],[63,1,1],[65,1,22]], days: 365 },
-  { id: 'nt90', t: T('Noul Testament în 90 de zile'), d: T('De la Matei la Apocalipsa, ~3 capitole pe zi'), books: [39, 66], days: 90 },
-  { id: 'ev30', t: T('Evangheliile în 30 de zile'), d: 'Matei, Marcu, Luca, Ioan', books: [39, 43], days: 30 },
-  { id: 'fe40', t: T('Faptele și Epistolele în 40 de zile'), d: T('Biserica primară și scrisorile apostolilor'), books: [43, 65], days: 40 },
-  { id: 'ps30', t: T('Psalmii în 30 de zile'), d: T('5 psalmi pe zi, pentru rugăciune'), books: [18, 19], days: 30 },
-  { id: 'pr31', t: T('Proverbele în 31 de zile'), d: T('Un capitol de înțelepciune pe zi'), books: [19, 20], days: 31 }
+  { id: 'nt90', t: L('Noul Testament în 90 de zile', 'New Testament in 90 days'), d: L('De la Matei la Apocalipsa, ~3 capitole pe zi', 'Matthew to Revelation, ~3 chapters a day'), books: [39, 66], days: 90 },
+  { id: 'ev30', t: L('Evangheliile în 30 de zile', 'The Gospels in 30 days'), d: 'Matei, Marcu, Luca, Ioan', books: [39, 43], days: 30 },
+  { id: 'fe40', t: L('Faptele și Epistolele în 40 de zile', 'Acts and the Epistles in 40 days'), d: L('Biserica primară și scrisorile apostolilor', 'The early church and the apostles\' letters'), books: [43, 65], days: 40 },
+  { id: 'ps30', t: L('Psalmii în 30 de zile', 'Psalms in 30 days'), d: L('5 psalmi pe zi, pentru rugăciune', '5 psalms a day, for prayer'), books: [18, 19], days: 30 },
+  { id: 'pr31', t: L('Proverbele în 31 de zile', 'Proverbs in 31 days'), d: L('Un capitol de înțelepciune pe zi', 'One chapter of wisdom a day'), books: [19, 20], days: 31 }
 ];
 const PCACHE = {};
 function planData(id) {
@@ -242,15 +271,15 @@ function planCalendarDay(id) { const st = planState(id); return Math.floor((new 
 /* ---------- human narrator (YouVersion) ---------- */
 const USFM = 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
 const NARR_VERS = {
-  ro: [{ id: 191, ab: 'VDC', t: 'Cornilescu 1924 (VDC)', d: T('Textul din aplicație · sincronizare cea mai bună') }, { id: 2311, ab: 'EDCR', t: T('Cornilescu revizuită 2024 (EDCR)'), d: T('Altă înregistrare · text ușor modernizat') }],
-  en: [{ id: 1, ab: 'KJV', t: 'King James Version (KJV)', d: T('Textul din aplicație') }]
+  ro: [{ id: 191, ab: 'VDC', t: 'Cornilescu 1924 (VDC)', d: L('Textul din aplicație · sincronizare cea mai bună', 'Same text as the app · best sync') }, { id: 2311, ab: 'EDCR', t: L('Cornilescu revizuită 2024 (EDCR)', 'Cornilescu revised 2024 (EDCR)'), d: L('Altă înregistrare · text ușor modernizat', 'Different recording · slightly modernized text') }],
+  en: [{ id: 1, ab: 'KJV', t: 'King James Version (KJV)', d: L('Textul din aplicație', 'Same text as the app') }]
 };
 function narrVer(l) { const k = (S.narrVer || {})[l]; return NARR_VERS[l].find(v => v.ab === k) || NARR_VERS[l][0]; }
 function narratorUrl(g, l) { const r = ref(g); const v = narrVer(l); return 'https://www.bible.com/audio-bible/' + v.id + '/' + USFM[r.b] + '.' + (r.c + 1) + '.' + v.ab; }
 function openNarrVoices() {
-  const sec = l => '<div class="sec">' + (l === 'ro' ? T('🇷🇴 Română') : '🇬🇧 English') + '</div>' + NARR_VERS[l].map(v => { const on = narrVer(l).ab === v.ab; return '<div class="vrow ' + (on ? 'on' : '') + '" data-nl="' + l + '" data-nv="' + v.ab + '"><span class="chk">' + (on ? '✓' : '') + '</span><span class="bt"><b>' + v.t + '</b><small>' + v.d + '</small></span><button class="vplay" data-pl="' + l + '" data-pv="' + v.ab + '">▶</button></div>'; }).join('');
-  const h = T('<p class="hint" style="margin-top:0">YouVersion are o singură înregistrare pentru fiecare traducere, așa că alegi între înregistrări diferite. ▶ pornește naratorul cu ea de la versetul curent.</p>') + sec('ro') + sec('en') + T('<p class="hint">Ține apăsat pe 🎧 Audio oricând ca să revii aici.</p>');
-  openSheet(T('Vocea naratorului'), '<button class="btn" id="toSleep" style="margin-bottom:12px">' + I.moon + ' ' + L('Noapte bună · timer de somn', 'Good night · sleep timer') + '</button>' + h, body => {
+  const sec = l => '<div class="sec">' + (l === 'ro' ? L('🇷🇴 Română', '🇷🇴 Romanian') : '🇬🇧 English') + '</div>' + NARR_VERS[l].map(v => { const on = narrVer(l).ab === v.ab; return '<div class="vrow ' + (on ? 'on' : '') + '" data-nl="' + l + '" data-nv="' + v.ab + '"><span class="chk">' + (on ? '✓' : '') + '</span><span class="bt"><b>' + v.t + '</b><small>' + v.d + '</small></span><button class="vplay" data-pl="' + l + '" data-pv="' + v.ab + '">▶</button></div>'; }).join('');
+  const h = L('<p class="hint" style="margin-top:0">YouVersion are o singură înregistrare pentru fiecare traducere, așa că alegi între înregistrări diferite. ▶ pornește naratorul cu ea de la versetul curent.</p>', '<p class="hint" style="margin-top:0">YouVersion has one recording per translation, so you choose between recordings. ▶ starts that narrator from the current verse.</p>') + sec('ro') + sec('en') + L('<p class="hint">Ține apăsat pe 🎧 Audio oricând ca să revii aici.</p>', '<p class="hint">Long-press 🎧 Audio anytime to come back here.</p>');
+  openSheet(L('Vocea naratorului', 'Narrator voice'), '<button class="btn" id="toSleep" style="margin-bottom:12px">' + I.moon + ' ' + L('Noapte bună · timer de somn', 'Good night · sleep timer') + '</button>' + h, body => {
     body.querySelector('#toSleep').onclick = () => openSleep(true);
     const pick = (l, ab) => { S.narrVer = S.narrVer || {}; S.narrVer[l] = ab; persist(); haptic(); };
     body.querySelectorAll('.vrow').forEach(r => r.onclick = e => { if (e.target.closest('.vplay')) return; pick(r.dataset.nl, r.dataset.nv); sheetStack.pop(); openNarrVoices(); if (NARR.on) { const g = curG(); narrStop(); narrStart(g); } });
@@ -266,17 +295,17 @@ function narrPrep(b, c) {
 const narrTime = i => NARR.intro + (NARR.d - NARR.intro) * NARR.cum[i] / NARR.tot;
 function narrIdxAt(t) { if (t <= NARR.intro) return 0; const x = (t - NARR.intro) / Math.max(1, NARR.d - NARR.intro) * NARR.tot; let i = 0; while (i < NARR.cum.length - 2 && NARR.cum[i + 1] <= x) i++; return i; }
 function narrStart(g) {
-  if (!A || !A.narrStart) { toast(T('Naratorul merge doar în aplicația de pe telefon')); return; }
+  if (!A || !A.narrStart) { toast(L('Naratorul merge doar în aplicația de pe telefon', 'The narrator only works in the phone app')); return; }
   if (TTS.on) ttsStop();
   const r = ref(g); NARR.on = true; narrPrep(r.b, r.c); NARR.seekTo = r.v;
   if (mode !== 'read' || curG() !== g) setMode('read', g); else refresh();
   A.narrStart(narratorUrl(g, NARR.lang));
-  toast(T('🎧 Se pornește naratorul…'));
+  toast(L('🎧 Se pornește naratorul…', '🎧 Starting the narrator…'));
 }
 function narrStop() { NARR.on = false; try { A && A.narrStop && A.narrStop(); } catch (e) {} refresh(); }
 window.onNarrFail = why => {
   if (!NARR.on) return; const g = curG(); const url = narratorUrl(g, NARR.lang); narrStop();
-  openSheet(T('Naratorul nu a pornit'), T('<p class="wdef">Nu am reușit să pornesc înregistrarea din YouVersion pentru acest capitol.</p><p class="hint">Verifică internetul și încearcă din nou. Între timp poți asculta cu vocea telefonului, tot aici.') + (why ? ' (cod: ' + esc(String(why)) + ')' : '') + T('</p><button class="btn" id="nre">Încearcă din nou</button><button class="btn ghost" id="ntts">') + I.speaker + T(' Ascultă cu vocea telefonului</button>'), body => {
+  openSheet(L('Naratorul nu a pornit', 'The narrator didn\'t start'), L('<p class="wdef">Nu am reușit să pornesc înregistrarea din YouVersion pentru acest capitol.</p><p class="hint">Verifică internetul și încearcă din nou. Între timp poți asculta cu vocea telefonului, tot aici.', '<p class="wdef">I couldn\'t start the YouVersion recording for this chapter.</p><p class="hint">Check your internet and try again. Meanwhile you can listen with the phone\'s voice, right here.') + (why ? ' (cod: ' + esc(String(why)) + ')' : '') + L('</p><button class="btn" id="nre">Încearcă din nou</button><button class="btn ghost" id="ntts">', '</p><button class="btn" id="nre">Try again</button><button class="btn ghost" id="ntts">') + I.speaker + L(' Ascultă cu vocea telefonului</button>', ' Listen with the phone\'s voice</button>'), body => {
     body.querySelector('#ntts').onclick = () => { closeSheet(); if (S.lang === 'both') { S.lang = 'ro'; persist(); } ttsStart(); };
     body.querySelector('#nre').onclick = () => { closeSheet(); narrStart(g); };
   });
@@ -451,9 +480,9 @@ const TTS = { on: false, g: -1, q: [], seq: 0 };
 window.onTtsReady = ok => { if (TTS.on && ok) ttsSpeakCur(); };
 function ttsStart() {
   if (!A || !A.ttsSpeak) {
-    if (!window.speechSynthesis) { toast(T('Citirea cu voce nu e disponibilă aici')); return; }
+    if (!window.speechSynthesis) { toast(L('Citirea cu voce nu e disponibilă aici', 'Read-aloud isn\'t available here')); return; }
   }
-  TTS.on = true; refresh(); ttsSpeakCur(); toast(T('🔊 Citire cu voce – ') + (S.lang === 'en' ? T('engleză (KJV)') : S.lang === 'both' ? T('română + engleză') : T('română (Cornilescu)')));
+  TTS.on = true; refresh(); ttsSpeakCur(); toast(L('🔊 Citire cu voce – ', '🔊 Read aloud – ') + (S.lang === 'en' ? L('engleză (KJV)', 'English (KJV)') : S.lang === 'both' ? L('română + engleză', 'Romanian + English') : L('română (Cornilescu)', 'Romanian (Cornilescu)')));
 }
 /* plan + read aloud: count each spoken verse, dim screen after 4 verses, stop at the end of the day's reading */
 const PA = { n: 0, scr: false };
@@ -488,7 +517,7 @@ function ttsNext() {
   if (A && A.ttsSpeak) {
     const vc = (S.voice || {})[it[0]] || {}; const r = A.ttsSpeak(text, it[0], id, S.ttsRate || 0.95, vc.p || 1, vc.n || '');
     if (r === -2) { A.ttsInit && A.ttsInit(); setTimeout(() => { if (TTS.on && TTS.id === id) { TTS.q.unshift(it); ttsNext(); } }, 900); }
-    else if (r === -1) { ttsStop(); toast(it[0] === 'en' ? T('Lipsește vocea engleză') : T('Lipsește vocea română')); openTtsHelp(it[0]); }
+    else if (r === -1) { ttsStop(); toast(it[0] === 'en' ? L('Lipsește vocea engleză', 'English voice missing') : L('Lipsește vocea română', 'Romanian voice missing')); openTtsHelp(it[0]); }
   } else {
     const u = new SpeechSynthesisUtterance(text); u.lang = it[0] === 'en' ? 'en-US' : 'ro-RO'; u.rate = S.ttsRate || 0.95; u.pitch = ((S.voice || {})[it[0]] || {}).p || 1;
     u.onend = () => window.onTtsDone(id); speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -505,31 +534,31 @@ function voiceOptions(l) {
   vs.sort((a, b) => (b.net - a.net) || (pref.indexOf(a.c) < 0) - (pref.indexOf(b.c) < 0) || b.q - a.q);
   const seen = new Set(); const out = [];
   for (const v of vs) { const k = v.n.replace(/-(local|network)$/, ''); if (seen.has(k)) continue; seen.add(k); out.push(v); if (out.length >= 3) break; }
-  const opts = out.map((v, i) => ({ n: v.n, p: 1, label: T('Vocea ') + (i + 1) + (v.c ? ' · ' + ({ US: T('americană'), GB: T('britanică'), AU: T('australiană'), IN: T('indiană'), RO: T('română') }[v.c] || v.c) : ''), sub: v.net ? T('calitate înaltă · online') : 'offline' }));
+  const opts = out.map((v, i) => ({ n: v.n, p: 1, label: L('Vocea ', 'Voice ') + (i + 1) + (v.c ? ' · ' + ({ US: L('americană', 'American'), GB: L('britanică', 'British'), AU: L('australiană', 'Australian'), IN: L('indiană', 'Indian'), RO: L('română', 'Romanian') }[v.c] || v.c) : ''), sub: v.net ? L('calitate înaltă · online', 'high quality · online') : 'offline' }));
   if (opts.length) {
     const best = opts[0];
-    if (opts.length < 3) opts.push({ n: best.n, p: 0.82, label: T('Vocea 1 · ton grav'), sub: T('mai jos, sună mai bărbătesc') });
-    if (opts.length < 3) opts.push({ n: best.n, p: 0.9, label: T('Vocea 1 · ton mediu'), sub: T('puțin mai jos') });
+    if (opts.length < 3) opts.push({ n: best.n, p: 0.82, label: L('Vocea 1 · ton grav', 'Voice 1 · deep tone'), sub: L('mai jos, sună mai bărbătesc', 'lower, sounds more masculine') });
+    if (opts.length < 3) opts.push({ n: best.n, p: 0.9, label: L('Vocea 1 · ton mediu', 'Voice 1 · medium tone'), sub: L('puțin mai jos', 'slightly lower') });
   }
   return opts;
 }
 function openVoicePicker(retry) {
   if (A && A.ttsInit) A.ttsInit();
   const ro = voiceOptions('ro'), en = voiceOptions('en');
-  if ((ro === null || en === null) && !retry) { toast(T('Se pregătesc vocile…')); setTimeout(() => openVoicePicker(true), 900); return; }
+  if ((ro === null || en === null) && !retry) { toast(L('Se pregătesc vocile…', 'Preparing voices…')); setTimeout(() => openVoicePicker(true), 900); return; }
   S.voice = S.voice || {};
   const sec = (l, opts, title) => {
     let h = '<div class="sec">' + title + '</div>';
-    if (!opts || !opts.length) return h + T('<div class="hint">Nicio voce instalată pentru această limbă. <a id="tset') + l + T('" style="color:#ffd166;text-decoration:underline">Instalează din setări</a></div>');
+    if (!opts || !opts.length) return h + L('<div class="hint">Nicio voce instalată pentru această limbă. <a id="tset', '<div class="hint">No voice installed for this language. <a id="tset') + l + L('" style="color:#ffd166;text-decoration:underline">Instalează din setări</a></div>', '" style="color:#ffd166;text-decoration:underline">Install from settings</a></div>');
     const cur = S.voice[l] || {};
     return h + opts.map((o, i) => { const on = (cur.n || opts[0].n) === o.n && (cur.p || 1) === o.p; return '<div class="vrow ' + (on ? 'on' : '') + '" data-l="' + l + '" data-i="' + i + '"><span class="chk">' + (on ? '✓' : '') + '</span><span class="bt"><b>' + esc(o.label) + '</b><small>' + esc(o.sub) + '</small></span><button class="vplay" data-tl="' + l + '" data-ti="' + i + '">▶</button></div>'; }).join('');
   };
-  let h = T('<p class="hint" style="margin-top:0">Ține apăsat pe 🔊 oricând ca să schimbi vocea. Atinge ▶ ca s-o asculți.</p><button class="brow" id="vnarr">') + tile(I.headphones, '#2b4560') + T('<span class="bt"><b>Narator uman (YouVersion)</b><small>Capitolul curent, citit de un om, sincronizat cu versetele · necesită internet</small></span><span class="chev">›</span></button>');
-  h += sec('ro', ro, T('🇷🇴 Română · Cornilescu')) + sec('en', en, '🇬🇧 English · KJV');
-  h += T('<div class="row"><span>Viteză</span><input type="range" id="vrate" min="0.6" max="1.4" step="0.05" value="') + (S.ttsRate || 0.95) + '"></div>';
-  h += T('<p class="hint">Vocile sunt cele instalate pe telefon (Google/Samsung). Pentru voci mai naturale: Setări → Ieșire text în vorbire → Google → Instalați datele vocale → alege varianta de calitate înaltă.</p><button class="btn ghost" id="tsetAll">Setări voce Android</button>');
+  let h = L('<p class="hint" style="margin-top:0">Ține apăsat pe 🔊 oricând ca să schimbi vocea. Atinge ▶ ca s-o asculți.</p><button class="brow" id="vnarr">', '<p class="hint" style="margin-top:0">Long-press 🔊 anytime to change the voice. Tap ▶ to hear it.</p><button class="brow" id="vnarr">') + tile(I.headphones, '#2b4560') + L('<span class="bt"><b>Narator uman (YouVersion)</b><small>Capitolul curent, citit de un om, sincronizat cu versetele · necesită internet</small></span><span class="chev">›</span></button>', '<span class="bt"><b>Human narrator (YouVersion)</b><small>Current chapter, read by a person, synced with the verses · needs internet</small></span><span class="chev">›</span></button>');
+  h += sec('ro', ro, L('🇷🇴 Română · Cornilescu', '🇷🇴 Romanian · Cornilescu')) + sec('en', en, '🇬🇧 English · KJV');
+  h += L('<div class="row"><span>Viteză</span><input type="range" id="vrate" min="0.6" max="1.4" step="0.05" value="', '<div class="row"><span>Speed</span><input type="range" id="vrate" min="0.6" max="1.4" step="0.05" value="') + (S.ttsRate || 0.95) + '"></div>';
+  h += L('<p class="hint">Vocile sunt cele instalate pe telefon (Google/Samsung). Pentru voci mai naturale: Setări → Ieșire text în vorbire → Google → Instalați datele vocale → alege varianta de calitate înaltă.</p><button class="btn ghost" id="tsetAll">Setări voce Android</button>', '<p class="hint">These are the voices installed on the phone (Google/Samsung). For more natural voices: Settings → Text-to-speech output → Google → Install voice data → pick the high-quality option.</p><button class="btn ghost" id="tsetAll">Android voice settings</button>');
   const OP = { ro, en };
-  openSheet(T('Alege vocea'), h, body => {
+  openSheet(L('Alege vocea', 'Choose the voice'), h, body => {
     const sample = { ro: 'Domnul este Păstorul meu: nu voi duce lipsă de nimic.', en: 'The Lord is my shepherd; I shall not want.' };
     body.querySelectorAll('.vrow').forEach(r => r.onclick = e => {
       if (e.target.closest('.vplay')) return;
@@ -548,32 +577,32 @@ function openVoicePicker(retry) {
   }, sheetOpen());
 }
 function openTtsHelp(l) {
-  openSheet(T('Voce pentru citire'), T('<p class="wdef">Telefonul nu are instalată vocea ') + (l === 'en' ? T('engleză') : T('română')) + T('.</p><ol class="steps"><li>Setări → Administrare generală → <b>Ieșire text în vorbire</b></li><li>Alege motorul <b>Google</b> (sau Samsung)</li><li>⚙ → Instalați datele vocale → <b>') + (l === 'en' ? 'English (United States)' : T('Română')) + T('</b></li></ol><button class="btn" id="tset">Deschide setările de voce</button>'), body => { body.querySelector('#tset').onclick = () => A && A.openTtsSettings && A.openTtsSettings(); });
+  openSheet(L('Voce pentru citire', 'Read-aloud voice'), L('<p class="wdef">Telefonul nu are instalată vocea ', '<p class="wdef">The phone doesn\'t have this voice installed: ') + (l === 'en' ? L('engleză', 'English') : L('română', 'Romanian')) + L('.</p><ol class="steps"><li>Setări → Administrare generală → <b>Ieșire text în vorbire</b></li><li>Alege motorul <b>Google</b> (sau Samsung)</li><li>⚙ → Instalați datele vocale → <b>', '.</p><ol class="steps"><li>Settings → General management → <b>Text-to-speech output</b></li><li>Choose the engine <b>Google</b> (or Samsung)</li><li>⚙ → Install voice data → <b>') + (l === 'en' ? 'English (United States)' : L('Română', 'Romanian')) + L('</b></li></ol><button class="btn" id="tset">Deschide setările de voce</button>', '</b></li></ol><button class="btn" id="tset">Open voice settings</button>'), body => { body.querySelector('#tset').onclick = () => A && A.openTtsSettings && A.openTtsSettings(); });
 }
 
 
 /* ---------- topics (Tematic) ---------- */
 const TOPICS = [
-  ['imb', '💪', T('Îmbărbătare'), 'JOS 1:9, ISA 41:10, DEU 31:6, PHP 4:13, PSA 27:1, PSA 27:14, ISA 40:31, 2TI 1:7, PSA 31:24, 1CO 16:13, 2CH 32:7, PSA 46:1, ROM 8:31, HEB 13:6, ISA 43:2, 1CH 28:20, EPH 6:10, PSA 138:3, 2CO 4:16, 2CO 4:17'],
-  ['buc', '😊', T('Bucurie'), 'PHP 4:4, NEH 8:10, PSA 16:11, PSA 118:24, ROM 15:13, JHN 15:11, PSA 30:5, PSA 126:3, JAS 1:2, 1TH 5:16, ISA 61:10, HAB 3:18, PSA 5:11, LUK 2:10, JHN 16:24, PRO 17:22, PSA 32:11, PSA 100:1, PSA 100:2, ZEP 3:17'],
-  ['tri', '💧', T('Tristețe și mângâiere'), 'PSA 34:18, MAT 5:4, PSA 147:3, REV 21:4, 2CO 1:3, 2CO 1:4, JHN 14:1, PSA 42:11, ISA 61:3, ISA 53:4, LAM 3:22, LAM 3:23, PSA 23:4, JHN 16:22, ROM 8:18, 1TH 4:13, PSA 56:8, MAT 11:28, PSA 73:26, PSA 30:5'],
-  ['fri', '🛡️', T('Frică'), 'ISA 41:10, PSA 56:3, 2TI 1:7, PSA 23:4, JHN 14:27, ISA 43:1, PSA 118:6, 1JN 4:18, PSA 27:1, MAT 10:31, LUK 12:32, PSA 91:5, ISA 35:4, DEU 31:8, ROM 8:15, PSA 46:2'],
-  ['gri', '🍃', T('Griji și neliniște'), 'PHP 4:6, PHP 4:7, 1PE 5:7, MAT 6:34, MAT 6:25, MAT 6:26, PSA 55:22, PRO 3:5, PRO 3:6, PSA 94:19, ISA 26:3, MAT 11:28, MAT 11:29, PSA 37:5, LUK 12:25'],
-  ['pac', '🕊️', T('Pace'), 'JHN 14:27, ISA 26:3, PHP 4:7, ROM 5:1, NUM 6:24, NUM 6:25, NUM 6:26, COL 3:15, PSA 4:8, 2TH 3:16, PSA 29:11, ISA 9:6, JHN 16:33, MAT 5:9, ROM 12:18'],
-  ['dra', '❤️', T('Dragoste'), '1CO 13:4, 1CO 13:7, 1CO 13:13, JHN 3:16, 1JN 4:8, 1JN 4:19, ROM 5:8, ROM 8:39, JHN 15:13, JHN 13:34, 1JN 3:18, EPH 3:19, JER 31:3, 1PE 4:8, COL 3:14'],
-  ['cre', '🙏', T('Credință'), 'HEB 11:1, HEB 11:6, ROM 10:17, MRK 11:24, 2CO 5:7, EPH 2:8, MAT 17:20, JAS 1:6, GAL 2:20, ROM 1:17, MRK 9:23, 1PE 1:7, HAB 2:4, PRO 3:5'],
-  ['spe', '🌅', T('Speranță'), 'JER 29:11, ROM 15:13, ROM 5:5, ISA 40:31, LAM 3:24, LAM 3:25, HEB 6:19, ROM 8:28, PSA 33:22, PSA 71:5, 1PE 1:3, ROM 12:12, PSA 39:7, PRO 23:18'],
-  ['ier', '🤍', T('Iertare'), '1JN 1:9, EPH 4:32, COL 3:13, PSA 103:12, ISA 1:18, MAT 6:14, MIC 7:18, PSA 32:1, ACT 3:19, LUK 6:37, ISA 43:25, PSA 86:5, MRK 11:25'],
-  ['mul', '🌾', T('Mulțumire'), '1TH 5:18, PSA 107:1, PSA 100:4, COL 3:17, PSA 118:1, EPH 5:20, PSA 136:1, PSA 9:1, 2CO 9:15, PSA 95:2, COL 2:7'],
-  ['put', '⛰️', T('Putere și tărie'), 'PHP 4:13, ISA 40:29, 2CO 12:9, 2CO 12:10, PSA 18:2, PSA 28:7, EPH 6:10, NEH 8:10, PSA 73:26, ISA 12:2, HAB 3:19, EXO 15:2'],
-  ['int', '📜', T('Înțelepciune'), 'JAS 1:5, PRO 9:10, PRO 2:6, PSA 111:10, PRO 4:7, COL 3:16, PRO 16:3, PRO 19:20, ECC 12:13, PSA 32:8, PSA 119:105, PRO 3:13'],
-  ['sin', '🫂', T('Singurătate'), 'DEU 31:6, HEB 13:5, PSA 68:6, MAT 28:20, PSA 27:10, JHN 14:18, PSA 139:7, PSA 139:8, PSA 25:16, ISA 49:15, ISA 41:10'],
-  ['vin', '🩹', T('Boală și vindecare'), 'JER 17:14, JAS 5:15, ISA 53:5, PSA 103:2, PSA 103:3, PSA 41:3, EXO 15:26, 3JN 1:2, PSA 147:3, MAL 4:2, JER 30:17'],
-  ['rug', '🕯️', T('Rugăciune'), 'PHP 4:6, MAT 7:7, 1TH 5:17, JER 33:3, JAS 5:16, MAT 6:6, 1JN 5:14, PSA 145:18, ROM 8:26, MAT 21:22, JHN 14:13'],
-  ['man', '🔥', T('Mânie și răbdare'), 'EPH 4:26, JAS 1:19, JAS 1:20, PRO 15:1, PRO 14:29, PRO 16:32, COL 3:8, ECC 7:9, PSA 37:8, GAL 5:22, GAL 5:23, ROM 12:21'],
-  ['isp', '⚔️', T('Ispită'), '1CO 10:13, JAS 1:12, JAS 4:7, HEB 4:15, HEB 2:18, MAT 26:41, GAL 5:16, 1PE 5:8, 1PE 5:9, PSA 119:11, EPH 6:11'],
-  ['cal', '🧭', T('Călăuzire'), 'PSA 32:8, ISA 30:21, PSA 119:105, PRO 16:9, PSA 37:23, JER 29:11, ISA 58:11, PSA 25:4, PSA 25:5, PRO 3:5, PRO 3:6, JAS 1:5'],
-  ['fam', '🏠', T('Familie'), 'JOS 24:15, EPH 6:1, EPH 6:4, PRO 22:6, COL 3:18, COL 3:19, COL 3:20, PSA 127:3, EPH 5:25, 1TI 5:8, DEU 6:6, DEU 6:7, GEN 2:24']
+  ['imb', '💪', L('Îmbărbătare', 'Encouragement'), 'JOS 1:9, ISA 41:10, DEU 31:6, PHP 4:13, PSA 27:1, PSA 27:14, ISA 40:31, 2TI 1:7, PSA 31:24, 1CO 16:13, 2CH 32:7, PSA 46:1, ROM 8:31, HEB 13:6, ISA 43:2, 1CH 28:20, EPH 6:10, PSA 138:3, 2CO 4:16, 2CO 4:17'],
+  ['buc', '😊', L('Bucurie', 'Joy'), 'PHP 4:4, NEH 8:10, PSA 16:11, PSA 118:24, ROM 15:13, JHN 15:11, PSA 30:5, PSA 126:3, JAS 1:2, 1TH 5:16, ISA 61:10, HAB 3:18, PSA 5:11, LUK 2:10, JHN 16:24, PRO 17:22, PSA 32:11, PSA 100:1, PSA 100:2, ZEP 3:17'],
+  ['tri', '💧', L('Tristețe și mângâiere', 'Sadness and comfort'), 'PSA 34:18, MAT 5:4, PSA 147:3, REV 21:4, 2CO 1:3, 2CO 1:4, JHN 14:1, PSA 42:11, ISA 61:3, ISA 53:4, LAM 3:22, LAM 3:23, PSA 23:4, JHN 16:22, ROM 8:18, 1TH 4:13, PSA 56:8, MAT 11:28, PSA 73:26, PSA 30:5'],
+  ['fri', '🛡️', L('Frică', 'Fear'), 'ISA 41:10, PSA 56:3, 2TI 1:7, PSA 23:4, JHN 14:27, ISA 43:1, PSA 118:6, 1JN 4:18, PSA 27:1, MAT 10:31, LUK 12:32, PSA 91:5, ISA 35:4, DEU 31:8, ROM 8:15, PSA 46:2'],
+  ['gri', '🍃', L('Griji și neliniște', 'Worry and anxiety'), 'PHP 4:6, PHP 4:7, 1PE 5:7, MAT 6:34, MAT 6:25, MAT 6:26, PSA 55:22, PRO 3:5, PRO 3:6, PSA 94:19, ISA 26:3, MAT 11:28, MAT 11:29, PSA 37:5, LUK 12:25'],
+  ['pac', '🕊️', L('Pace', 'Peace'), 'JHN 14:27, ISA 26:3, PHP 4:7, ROM 5:1, NUM 6:24, NUM 6:25, NUM 6:26, COL 3:15, PSA 4:8, 2TH 3:16, PSA 29:11, ISA 9:6, JHN 16:33, MAT 5:9, ROM 12:18'],
+  ['dra', '❤️', L('Dragoste', 'Love'), '1CO 13:4, 1CO 13:7, 1CO 13:13, JHN 3:16, 1JN 4:8, 1JN 4:19, ROM 5:8, ROM 8:39, JHN 15:13, JHN 13:34, 1JN 3:18, EPH 3:19, JER 31:3, 1PE 4:8, COL 3:14'],
+  ['cre', '🙏', L('Credință', 'Faith'), 'HEB 11:1, HEB 11:6, ROM 10:17, MRK 11:24, 2CO 5:7, EPH 2:8, MAT 17:20, JAS 1:6, GAL 2:20, ROM 1:17, MRK 9:23, 1PE 1:7, HAB 2:4, PRO 3:5'],
+  ['spe', '🌅', L('Speranță', 'Hope'), 'JER 29:11, ROM 15:13, ROM 5:5, ISA 40:31, LAM 3:24, LAM 3:25, HEB 6:19, ROM 8:28, PSA 33:22, PSA 71:5, 1PE 1:3, ROM 12:12, PSA 39:7, PRO 23:18'],
+  ['ier', '🤍', L('Iertare', 'Forgiveness'), '1JN 1:9, EPH 4:32, COL 3:13, PSA 103:12, ISA 1:18, MAT 6:14, MIC 7:18, PSA 32:1, ACT 3:19, LUK 6:37, ISA 43:25, PSA 86:5, MRK 11:25'],
+  ['mul', '🌾', L('Mulțumire', 'Thankfulness'), '1TH 5:18, PSA 107:1, PSA 100:4, COL 3:17, PSA 118:1, EPH 5:20, PSA 136:1, PSA 9:1, 2CO 9:15, PSA 95:2, COL 2:7'],
+  ['put', '⛰️', L('Putere și tărie', 'Strength'), 'PHP 4:13, ISA 40:29, 2CO 12:9, 2CO 12:10, PSA 18:2, PSA 28:7, EPH 6:10, NEH 8:10, PSA 73:26, ISA 12:2, HAB 3:19, EXO 15:2'],
+  ['int', '📜', L('Înțelepciune', 'Wisdom'), 'JAS 1:5, PRO 9:10, PRO 2:6, PSA 111:10, PRO 4:7, COL 3:16, PRO 16:3, PRO 19:20, ECC 12:13, PSA 32:8, PSA 119:105, PRO 3:13'],
+  ['sin', '🫂', L('Singurătate', 'Loneliness'), 'DEU 31:6, HEB 13:5, PSA 68:6, MAT 28:20, PSA 27:10, JHN 14:18, PSA 139:7, PSA 139:8, PSA 25:16, ISA 49:15, ISA 41:10'],
+  ['vin', '🩹', L('Boală și vindecare', 'Sickness and healing'), 'JER 17:14, JAS 5:15, ISA 53:5, PSA 103:2, PSA 103:3, PSA 41:3, EXO 15:26, 3JN 1:2, PSA 147:3, MAL 4:2, JER 30:17'],
+  ['rug', '🕯️', L('Rugăciune', 'Prayer'), 'PHP 4:6, MAT 7:7, 1TH 5:17, JER 33:3, JAS 5:16, MAT 6:6, 1JN 5:14, PSA 145:18, ROM 8:26, MAT 21:22, JHN 14:13'],
+  ['man', '🔥', L('Mânie și răbdare', 'Anger and patience'), 'EPH 4:26, JAS 1:19, JAS 1:20, PRO 15:1, PRO 14:29, PRO 16:32, COL 3:8, ECC 7:9, PSA 37:8, GAL 5:22, GAL 5:23, ROM 12:21'],
+  ['isp', '⚔️', L('Ispită', 'Temptation'), '1CO 10:13, JAS 1:12, JAS 4:7, HEB 4:15, HEB 2:18, MAT 26:41, GAL 5:16, 1PE 5:8, 1PE 5:9, PSA 119:11, EPH 6:11'],
+  ['cal', '🧭', L('Călăuzire', 'Guidance'), 'PSA 32:8, ISA 30:21, PSA 119:105, PRO 16:9, PSA 37:23, JER 29:11, ISA 58:11, PSA 25:4, PSA 25:5, PRO 3:5, PRO 3:6, JAS 1:5'],
+  ['fam', '🏠', L('Familie', 'Family'), 'JOS 24:15, EPH 6:1, EPH 6:4, PRO 22:6, COL 3:18, COL 3:19, COL 3:20, PSA 127:3, EPH 5:25, 1TI 5:8, DEU 6:6, DEU 6:7, GEN 2:24']
 ];
 const TPOOL = {};
 function topicPool(id) {
@@ -600,15 +629,15 @@ function setTopic(id) {
   FY.items = []; FY.i = 0; fyCount = 0;
   if (mode !== 'foryou') setMode('foryou'); else { refresh(); onShown(); }
   updateTopicTab(); haptic();
-  const T = TOPICS.find(t => t[0] === id); toast(T ? T[1] + ' ' + T[2] : T('✨ Toate temele, amestecat'));
+  const T = TOPICS.find(t => t[0] === id); toast(T ? T[1] + ' ' + T[2] : L('✨ Toate temele, amestecat', '✨ All topics, mixed'));
 }
-function updateTopicTab() { const b = document.querySelector('.tabs [data-mode=foryou]'); if (!b) return; const T = TOPICS.find(t => t[0] === S.topic); b.innerHTML = T('Tematic') + (T ? ' <i class="tdot">' + T[1] + '</i>' : ''); }
+function updateTopicTab() { const b = document.querySelector('.tabs [data-mode=foryou]'); if (!b) return; const T = TOPICS.find(t => t[0] === S.topic); b.innerHTML = L('Tematic', 'Topics') + (T ? ' <i class="tdot">' + T[1] + '</i>' : ''); }
 function openTopics() {
-  let h = T('<p class="hint" style="margin-top:0">Alege ce vrei să citești. Butonul „Tematic” din dreapta te aduce aici oricând.</p><div class="tgrid">');
-  h += '<button class="tcard ' + (!S.topic ? 'on' : '') + T('" data-t=""><span>✨</span><b>Toate</b><small>amestecat, pentru tine</small></button>');
-  h += TOPICS.map(t => '<button class="tcard ' + (S.topic === t[0] ? 'on' : '') + '" data-t="' + t[0] + '"><span>' + t[1] + '</span><b>' + t[2] + '</b><small>' + (topicPool(t[0]).seeds.length + topicPool(t[0]).more.length) + T(' versete</small></button>')).join('');
+  let h = L('<p class="hint" style="margin-top:0">Alege ce vrei să citești. Butonul „Tematic” din dreapta te aduce aici oricând.</p><div class="tgrid">', '<p class="hint" style="margin-top:0">Choose what you want to read. The “Topics” button on the right brings you here anytime.</p><div class="tgrid">');
+  h += '<button class="tcard ' + (!S.topic ? 'on' : '') + L('" data-t=""><span>✨</span><b>Toate</b><small>amestecat, pentru tine</small></button>', '" data-t=""><span>✨</span><b>All</b><small>mixed, for you</small></button>');
+  h += TOPICS.map(t => '<button class="tcard ' + (S.topic === t[0] ? 'on' : '') + '" data-t="' + t[0] + '"><span>' + t[1] + '</span><b>' + t[2] + '</b><small>' + (topicPool(t[0]).seeds.length + topicPool(t[0]).more.length) + L(' versete</small></button>', ' verses</small></button>')).join('');
   h += '</div>';
-  openSheet(T('Ce dorești să citești?'), h, body => body.querySelectorAll('[data-t]').forEach(x => x.onclick = () => { closeSheet(); setTopic(x.dataset.t); }), sheetOpen());
+  openSheet(L('Ce dorești să citești?', 'What would you like to read?'), h, body => body.querySelectorAll('[data-t]').forEach(x => x.onclick = () => { closeSheet(); setTopic(x.dataset.t); }), sheetOpen());
 }
 
 
@@ -667,21 +696,21 @@ function fillCard(el, it) {
   const main = S.lang === 'both' ? PRI : S.lang === 'en' ? 'en' : 'ro';
   const t1 = txt(g, main);
   let h = '';
-  if (it.votd) h += T('<div class="badge">✦ Versetul zilei</div>');
+  if (it.votd) h += L('<div class="badge">✦ Versetul zilei</div>', '<div class="badge">✦ Verse of the day</div>');
   else if (it.topic) { const T = TOPICS.find(t => t[0] === it.topic); if (T) h += '<div class="badge topic">' + T[1] + ' ' + T[2] + '</div>'; }
-  if (it.pday != null) { const pd = planData(S.plan); const start = pd.dayStart[it.pday] === it.pix; h += '<div class="badge plan st-' + dayStatus(S.plan, it.pday) + '">' + (start ? T('▶ Începe ') : '') + T('Ziua ') + (it.pday + 1) + T(' din ') + pd.days.length + '</div>'; }
+  if (it.pday != null) { const pd = planData(S.plan); const start = pd.dayStart[it.pday] === it.pix; h += '<div class="badge plan st-' + dayStatus(S.plan, it.pday) + '">' + (start ? L('▶ Începe ', '▶ Starts ') : '') + L('Ziua ', 'Day ') + (it.pday + 1) + L(' din ', ' of ') + pd.days.length + '</div>'; }
   h += '<p class="verse" style="font-size:' + fontFor(t1.length * (S.il ? 2.2 : 1) + (S.lang === 'both' ? 60 : 0)) + '">' + rich(g, main) + '</p>';
   if (S.il) h += '<div class="il" data-ilg="' + g + '"' + (ref(g).b < 39 ? ' dir="rtl"' : '') + '><div class="il-ld">' + L('Se încarcă textul original…', 'Loading the original text…') + '</div></div>';
   if (S.lang === 'both') h += '<p class="verse2" style="font-size:' + Math.round(16 * S.fs * TABF()) + 'px">' + rich(g, SEC) + '</p>';
   h += '<div class="ref">' + esc(label(g, main)) + ' <small class="vab">' + verAbbr(main, g) + '</small>' + (S.lang === 'both' ? ' · ' + esc(label(g, SEC)) + ' <small class="vab">' + verAbbr(SEC, g) + '</small>' : '') + '</div>';
-  if (mode === 'read' || mode === T('plan')) { const r = ref(g); h += T('<div class="pos">Versetul ') + (r.v + 1) + T(' din ') + VC[r.b][r.c] + '</div>'; }
+  if (mode === 'read' || mode === T('plan')) { const r = ref(g); h += L('<div class="pos">Versetul ', '<div class="pos">Verse ') + (r.v + 1) + L(' din ', ' of ') + VC[r.b][r.c] + '</div>'; }
   const nx = xrefs(g).length;
   h += '<div class="chips"><button class="chip more" data-vm="' + g + '">⋯ ' + L('Mai mult', 'More') + '<small> · ' + L('persoane, locuri, traduceri', 'people, places, translations') + (nx ? ', ' + L('trimiteri', 'references') + ' ' + nx : '') + '</small></button></div>';
   el.querySelector('.content').innerHTML = h; if (S.il) ilFill(el.querySelector('.il'), g);
   const langLbl = S.lang === 'ro' ? 'RO' : S.lang === 'en' ? 'EN' : 'RO+EN';
   const TT = TOPICS.find(t => t[0] === S.topic);
   el.querySelector('.actions').innerHTML =
-    '<button data-act="like" class="' + (S.liked[g] ? 'on' : '') + '">' + I.heart + T('<span>Îmi place</span></button>') +
+    '<button data-act="like" class="' + (S.liked[g] ? 'on' : '') + '">' + I.heart + L('<span>Îmi place</span></button>', '<span>Like</span></button>') +
     '<button data-act="save" class="' + (S.saved[g] ? 'on' : '') + '">' + I.save + '<span>' + (S.saved[g] ? L('Salvat', 'Saved') : L('Salvează', 'Save')) + '</span></button>' +
     '<button data-act="narr" class="' + (NARR.on || TTS.on ? 'on playing' : '') + '">' + (NARR.on || TTS.on ? I.stop : I.headphones) + '<span>' + (NARR.on || TTS.on ? T('Stop') : T('Audio')) + '</span></button>' +
     '<button data-act="more" aria-label="' + L('Opțiuni', 'Options') + '"><svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></svg><span>' + L('Opțiuni', 'Options') + '</span></button>' +
@@ -728,7 +757,7 @@ function countRead(g) {
   if (S.todayKey !== t) { S.todayKey = t; S.todaySeen = []; todaySet = new Set(); }
   if (!todaySet.has(g)) { todaySet.add(g); S.todaySeen.push(g); S.days[t] = (S.days[t] || 0) + 1; S.total = (S.total || 0) + 1; if (S.days[t] === 1) { try { A && A.readToday && A.readToday(t, streak()); } catch (e) {} remLearn('read'); } }
   if (!hasRead(g)) { BITS[g >> 3] |= 1 << (g & 7); readCount++; saveBits(); }
-  if (S.plan) { const d = planMark(S.plan, g); const pd = planData(S.plan), st = planState(S.plan); if (d >= 0 && !st.done[d] && dayStat(pd, st, d).done) { st.done[d] = 1; toast(T('✓ Ziua ') + (d + 1) + T(' din plan terminată!')); haptic(); } }
+  if (S.plan) { const d = planMark(S.plan, g); const pd = planData(S.plan), st = planState(S.plan); if (d >= 0 && !st.done[d] && dayStat(pd, st, d).done) { st.done[d] = 1; toast(L('✓ Ziua ', '✓ Day ') + (d + 1) + L(' din plan terminată!', ' of the plan done!')); haptic(); } }
   persist(); updateStats();
 }
 function onShown() {
@@ -751,11 +780,11 @@ function updateStats() {
     p = pct(r.v + 1, VC[r.b][r.c]); lbl = BK[l][r.b] + ' ' + (r.c + 1) + ' · ' + (r.v + 1) + '/' + VC[r.b][r.c];
   } else if (S.plan) {
     const pp = planProgress(S.plan); const P = planData(S.plan).P; p = pp.p;
-    const bh = planBehind(S.plan); lblCls = bh ? 'late' : 'ok'; const it0 = itemAt(cur()); lbl = P.t + T(' · ziua ') + (pp.next + 1) + '/' + pp.total + ' · ' + fmtPct(p) + (it0 ? ' (' + slabel(it0.g, S.lang === 'en' ? 'en' : 'ro') + ')' : '') + (bh ? L(' · în urmă ', ' · behind ') + bh : '');
-  } else { p = pct(readCount, TOTAL); lbl = T('Biblia parcursă ') + fmtPct(p); }
+    const bh = planBehind(S.plan); lblCls = bh ? 'late' : 'ok'; const it0 = itemAt(cur()); lbl = P.t + L(' · ziua ', ' · day ') + (pp.next + 1) + '/' + pp.total + ' · ' + fmtPct(p) + (it0 ? ' (' + slabel(it0.g, S.lang === 'en' ? 'en' : 'ro') + ')' : '') + (bh ? L(' · în urmă ', ' · behind ') + bh : '');
+  } else { p = pct(readCount, TOTAL); lbl = L('Biblia parcursă ', 'Bible read ') + fmtPct(p); }
   $('#pfill').style.width = Math.max(p, .6) + '%';
   $('#plabel').textContent = lbl; $('#plabel').className = lblCls;
-  $('#stats').textContent = '🔥 ' + s + (s === 1 ? T(' zi') : T(' zile')) + '  ·  ' + n + (n === 1 ? T(' verset azi') : T(' versete azi'));
+  $('#stats').textContent = '🔥 ' + s + (s === 1 ? L(' zi', ' day') : L(' zile', ' days')) + '  ·  ' + n + (n === 1 ? L(' verset azi', ' verse today') : L(' versete azi', ' verses today'));
   pushWidget();
 }
 let wLast = '', wT = 0;
@@ -764,8 +793,8 @@ function pushWidget() {
     try {
       if (!A || !A.widgetData) return;
       const s = streak(); let txt, pr;
-      if (S.plan) { const pp = planProgress(S.plan); txt = '🔥 ' + s + (s === 1 ? T(' zi') : T(' zile')) + ' · ' + planData(S.plan).P.t + T(' · ziua ') + (pp.next + 1) + '/' + pp.total; pr = pp.p; }
-      else { pr = pct(readCount, TOTAL); txt = '🔥 ' + s + (s === 1 ? T(' zi la rând') : T(' zile la rând')) + T(' · Biblia ') + fmtPct(pr) + ' · ' + (S.days[today()] || 0) + T(' azi'); }
+      if (S.plan) { const pp = planProgress(S.plan); txt = '🔥 ' + s + (s === 1 ? L(' zi', ' day') : L(' zile', ' days')) + ' · ' + planData(S.plan).P.t + L(' · ziua ', ' · day ') + (pp.next + 1) + '/' + pp.total; pr = pp.p; }
+      else { pr = pct(readCount, TOTAL); txt = '🔥 ' + s + (s === 1 ? L(' zi la rând', ' day streak') : L(' zile la rând', ' day streak')) + L(' · Biblia ', ' · Bible ') + fmtPct(pr) + ' · ' + (S.days[today()] || 0) + L(' azi', ' today'); }
       const key = S.lang + txt + Math.round(pr * 10);
       if (key === wLast) return; wLast = key;
       A.widgetData(S.lang === 'en' ? 'en' : 'ro', txt, Math.round(pr * 10));
@@ -815,20 +844,20 @@ function openStats(range) {
   const ws = [0, 0, 0, 0, 0, 0, 0];
   for (const k in S.days) ws[new Date(k + 'T12:00:00').getDay()] += S.days[k];
   const wmx = Math.max(1, ...ws);
-  let h = '<div class="menu-stats"><div class="stat"><b>' + streak() + T('</b><span>zile la rând</span></div><div class="stat"><b>') + bestStreak() + T('</b><span>record zile</span></div><div class="stat"><b>') + (S.days[today()] || 0) + T('</b><span>versete azi</span></div></div>');
-  h += '<div class="pcard">' + donut(pct(readCount, TOTAL), 132, T('din Biblie')) + '<div class="pside"><div class="big">' + readCount.toLocaleString('ro-RO') + '<small> / ' + TOTAL.toLocaleString('ro-RO') + T('</small></div><div class="hint" style="margin:0 0 10px">versete diferite parcurse</div>').replace('</div>', '<br><small>' + L('Un verset se numără după ce stai minimum 3 secunde pe el.', 'A verse counts after you stay on it for at least 3 seconds.') + '</small></div>') +
-    T('<div class="tlab"><span>Vechiul Testament</span><span>') + fmtPct(pct(ot[0], ot[1])) + '</span></div><div class="tbar"><i style="width:' + pct(ot[0], ot[1]) + '%"></i></div>' +
-    T('<div class="tlab"><span>Noul Testament</span><span>') + fmtPct(pct(nt[0], nt[1])) + '</span></div><div class="tbar"><i style="width:' + pct(nt[0], nt[1]) + '%"></i></div></div></div>';
-  h += T('<div class="sec" style="display:flex;justify-content:space-between;align-items:center">Versete pe zi<span class="seg mini"><button data-r="7" class="') + (range === 7 ? 'on' : '') + '">7z</button><button data-r="14" class="' + (range === 14 ? 'on' : '') + '">14z</button><button data-r="30" class="' + (range === 30 ? 'on' : '') + '">30z</button></span></div>';
-  h += '<div class="chart"><svg viewBox="0 -14 ' + W + ' ' + (Hh + 34) + '" class="bars">' + bars + T('</svg><div class="hint">Medie: ') + avg.toFixed(1).replace('.', ',') + T(' versete/zi · total în perioadă: ') + vals.reduce((a, b) => a + b, 0) + '</div></div>';
-  h += T('<div class="sec">Pe zilele săptămânii</div><div class="wk">') + [1, 2, 3, 4, 5, 6, 0].map(i => '<div><div class="wcol"><i style="height:' + pct(ws[i], wmx) + '%"></i></div><span>' + (UI_EN ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['Du', 'Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ'])[i] + '</span></div>').join('') + '</div>';
-  h += T('<div class="sec">Progres pe cărți</div>');
+  let h = '<div class="menu-stats"><div class="stat"><b>' + streak() + L('</b><span>zile la rând</span></div><div class="stat"><b>', '</b><span>day streak</span></div><div class="stat"><b>') + bestStreak() + L('</b><span>record zile</span></div><div class="stat"><b>', '</b><span>best streak</span></div><div class="stat"><b>') + (S.days[today()] || 0) + L('</b><span>versete azi</span></div></div>', '</b><span>verses today</span></div></div>');
+  h += '<div class="pcard">' + donut(pct(readCount, TOTAL), 132, L('din Biblie', 'of the Bible')) + '<div class="pside"><div class="big">' + readCount.toLocaleString('ro-RO') + '<small> / ' + TOTAL.toLocaleString('ro-RO') + L('</small></div><div class="hint" style="margin:0 0 10px">versete diferite parcurse</div>', '</small></div><div class="hint" style="margin:0 0 10px">different verses read</div>').replace('</div>', '<br><small>' + L('Un verset se numără după ce stai minimum 3 secunde pe el.', 'A verse counts after you stay on it for at least 3 seconds.') + '</small></div>') +
+    L('<div class="tlab"><span>Vechiul Testament</span><span>', '<div class="tlab"><span>Old Testament</span><span>') + fmtPct(pct(ot[0], ot[1])) + '</span></div><div class="tbar"><i style="width:' + pct(ot[0], ot[1]) + '%"></i></div>' +
+    L('<div class="tlab"><span>Noul Testament</span><span>', '<div class="tlab"><span>New Testament</span><span>') + fmtPct(pct(nt[0], nt[1])) + '</span></div><div class="tbar"><i style="width:' + pct(nt[0], nt[1]) + '%"></i></div></div></div>';
+  h += L('<div class="sec" style="display:flex;justify-content:space-between;align-items:center">Versete pe zi<span class="seg mini"><button data-r="7" class="', '<div class="sec" style="display:flex;justify-content:space-between;align-items:center">Verses per day<span class="seg mini"><button data-r="7" class="') + (range === 7 ? 'on' : '') + '">7z</button><button data-r="14" class="' + (range === 14 ? 'on' : '') + '">14z</button><button data-r="30" class="' + (range === 30 ? 'on' : '') + '">30z</button></span></div>';
+  h += '<div class="chart"><svg viewBox="0 -14 ' + W + ' ' + (Hh + 34) + '" class="bars">' + bars + L('</svg><div class="hint">Medie: ', '</svg><div class="hint">Average: ') + avg.toFixed(1).replace('.', ',') + L(' versete/zi · total în perioadă: ', ' verses/day · period total: ') + vals.reduce((a, b) => a + b, 0) + '</div></div>';
+  h += L('<div class="sec">Pe zilele săptămânii</div><div class="wk">', '<div class="sec">By day of week</div><div class="wk">') + [1, 2, 3, 4, 5, 6, 0].map(i => '<div><div class="wcol"><i style="height:' + pct(ws[i], wmx) + '%"></i></div><span>' + (UI_EN ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['Du', 'Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ'])[i] + '</span></div>').join('') + '</div>';
+  h += L('<div class="sec">Progres pe cărți</div>', '<div class="sec">Progress by book</div>');
   for (let b = 0; b < NB; b++) {
-    if (b === 39) h += T('<div class="sec" style="opacity:.35">Noul Testament</div>');
+    if (b === 39) h += L('<div class="sec" style="opacity:.35">Noul Testament</div>', '<div class="sec" style="opacity:.35">New Testament</div>');
     const p = pct(bp[b][0], bp[b][1]);
     h += '<button class="bk" data-b="' + b + '"><span class="bn">' + esc(BK[l][b]) + '</span><span class="bbar"><i style="width:' + p + '%"></i></span><span class="bp">' + (p >= 100 ? '✓' : fmtPct(p)) + '</span></button>';
   }
-  openSheet(T('Statistici'), h, body => {
+  openSheet(L('Statistici', 'Stats'), h, body => {
     body.querySelectorAll('[data-r]').forEach(x => x.onclick = () => { sheetStack.pop(); openStats(+x.dataset.r); });
     body.querySelectorAll('.bk').forEach(x => x.onclick = () => openChapters(+x.dataset.b));
   }, sheetOpen());
@@ -914,7 +943,14 @@ window.addEventListener('orientationchange', () => setTimeout(() => { H = window
 
 function haptic() { hap(2); }
 function hap(k) { if (!S.haptics) return; try { if (A && A.hapticKind) A.hapticKind(k); else if (A && A.haptic) A.haptic(); else if (navigator.vibrate) navigator.vibrate(k === 1 ? 18 : 6); } catch (e) {} }
-function applyA11y() { const r = document.documentElement; r.style.setProperty('--lh', S.lh || 1.46); r.classList.toggle('hc', !!S.hc); }
+function applyA11y() {
+  const r = document.documentElement; r.style.setProperty('--lh', S.lh || 1.46); r.classList.toggle('hc', !!S.hc);
+  /* the text-size setting also enlarges buttons, menus and sheets (unless turned off) */
+  r.style.setProperty('--uiz', S.uiz === 0 ? 1 : Math.max(1, Math.min(1.4, +S.fs || 1)));
+  /* two-finger zoom: allowed unless blocked in Settings */
+  const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.content = 'width=device-width,initial-scale=1,viewport-fit=cover' + (S.zlock ? ',maximum-scale=1,user-scalable=no' : ',maximum-scale=5');
+  r.classList.toggle('zoomok', !S.zlock);
+}
 applyA11y();
 function toastUndo(m, undo) { const t = $('#toast'); t.innerHTML = '<span></span> <button class="tundo">' + L('Anulează', 'Undo') + '</button>'; t.firstChild.textContent = m; t.classList.add('show', 'act'); clearTimeout(t._t); const hide = () => { t.classList.remove('show', 'act'); }; t.querySelector('.tundo').onclick = () => { undo(); hide(); }; t._t = setTimeout(hide, 5000); }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('act'); t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1600); }
@@ -932,34 +968,38 @@ function act(a) {
   if (a === 'il') { S.il = S.il ? 0 : 1; persist(); hap(0); refresh(); toast(S.il ? L('Text original pornit · atinge un cuvânt pentru detalii', 'Original text on · tap a word for details') : L('Text original oprit', 'Original text off')); return; }
   if (a === 'save') { openSaveTo(g); hap(1); return; }
   if (a === 'like') { if (S.liked[g]) { const was = S.liked[g]; delete S.liked[g]; hap(0); toastUndo(L('Scos de la „Îmi place”', 'Removed from likes'), () => { S.liked[g] = was; persist(); refresh(); }); } else { S.liked[g] = Date.now(); hap(1); } persist(); refresh(); }
-  else if (a === 'save') { if (S.saved[g]) { delete S.saved[g]; toast(T('Scos din salvate')); } else { S.saved[g] = Date.now(); haptic(); toast(T('Salvat')); } persist(); refresh(); }
+  else if (a === 'save') { if (S.saved[g]) { delete S.saved[g]; toast(L('Scos din salvate', 'Removed from saved')); } else { S.saved[g] = Date.now(); haptic(); toast(L('Salvat', 'Saved')); } persist(); refresh(); }
   else if (a === 'ctx') openChapter(g);
   else if (a === 'share') share(g);
   else if (a === 'topic') openTopics();
   else if (a === 'more') openMore(g);
   else if (a === 'narr') { if (NARR.on) narrStop(); else if (TTS.on) ttsStop(); else if (WEB) ttsStart(); else narrStart(g); }
   else if (a === 'tts') { if (TTS.on) ttsStop(); else ttsStart(); }
-  else if (a === 'lang') { S.lang = S.lang === PRI ? SEC : S.lang === SEC ? 'both' : PRI; if (S.lang === 'both' && TTS.on) ttsStop(); else if (TTS.on) { TTS.g = -1; setTimeout(ttsSpeakCur, 50); } persist(); refresh(); toast(S.lang === 'ro' ? T('Română') + ' · ' + verAbbr('ro') : S.lang === 'en' ? 'English · ' + verAbbr('en') : T('Română + English')); if (!S.verHint) { S.verHint = 1; persist(); setTimeout(() => toast(L('Ține apăsat pe butonul de limbă ca să alegi traducerea', 'Long-press the language button to choose the translation')), 1800); } }
+  else if (a === 'lang') { S.lang = S.lang === PRI ? SEC : S.lang === SEC ? 'both' : PRI; if (S.lang === 'both' && TTS.on) ttsStop(); else if (TTS.on) { TTS.g = -1; setTimeout(ttsSpeakCur, 50); } persist(); refresh(); toast(S.lang === 'ro' ? L('Română', 'Romanian') + ' · ' + verAbbr('ro') : S.lang === 'en' ? 'English · ' + verAbbr('en') : L('Română + English', 'Romanian + English')); if (!S.verHint) { S.verHint = 1; persist(); setTimeout(() => toast(L('Ține apăsat pe butonul de limbă ca să alegi traducerea', 'Long-press the language button to choose the translation')), 1800); } }
 }
 function openMore(g) {
   const TT = TOPICS.find(t => t[0] === S.topic);
   const h = '<div class="ios">' +
     '<div class="grp">' +
-    '<button class="mitem" data-mo="topic">' + I.tags + '<span>' + T('Tematic') + '</span><small>' + (TT ? TT[1] + ' ' + TT[2] : T('toate')) + '</small></button>' +
+    '<button class="mitem" data-mo="topic">' + I.tags + '<span>' + L('Tematic', 'Topics') + '</span><small>' + (TT ? TT[1] + ' ' + TT[2] : L('toate', 'all')) + '</small></button>' +
     '<button class="mitem" data-mo="share">' + I.share + '<span>' + L('Distribuie', 'Share') + '</span><small>›</small></button>' +
-    '<button class="mitem" data-mo="save">' + I.save + '<span>' + T('Salvează') + '</span><small>›</small></button>' +
-    '<button class="mitem" data-mo="ctx">' + I.book + '<span>' + T('Citește tot capitolul') + '</span><small>›</small></button>' +
+    '<button class="mitem" data-mo="save">' + I.save + '<span>' + L('Salvează', 'Save') + '</span><small>›</small></button>' +
+    '<button class="mitem" data-mo="ctx">' + I.book + '<span>' + L('Citește tot capitolul', 'Read the whole chapter') + '</span><small>›</small></button>' +
+    '<button class="mitem" data-mo="ver">' + I.book + '<span>' + L('Alege traducerea', 'Choose the translation') + '</span><small>' + verAbbr(S.lang === 'en' ? 'en' : 'ro') + ' ›</small></button>' +
+    '<button class="mitem" data-mo="voice">' + I.headphones + '<span>' + L('Alege vocea pentru audio', 'Choose the audio voice') + '</span><small>›</small></button>' +
     '<button class="mitem" data-mo="copy">' + '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>' + '<span>' + L('Copiază textul', 'Copy text') + '</span></button>' +
     '</div><div class="sec">' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</div>' +
-    '<div class="seg wide">' + [['ro', T('Română')], ['en', 'English'], ['both', T('Ambele')]].map(([v, t]) => '<button data-ml="' + v + '" class="' + (S.lang === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>';
+    '<div class="seg wide">' + [['ro', L('Română', 'Romanian')], ['en', 'English'], ['both', L('Ambele', 'Both')]].map(([v, t]) => '<button data-ml="' + v + '" class="' + (S.lang === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>';
   openSheet(label(g, S.lang === 'en' ? 'en' : 'ro'), h, body => {
     body.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => {
       const k = b.dataset.mo; hap(0);
+      if (k === 'ver') { openVersions(); return; }
+      if (k === 'voice') { WEB ? openVoicePicker() : openNarrVoices(); return; }
       if (k === 'topic') openTopics();
       else if (k === 'save') openSaveTo(g);
       else if (k === 'share') { closeSheet(); share(g); }
       else if (k === 'ctx') { closeSheet(); openChapter(g); }
-      else if (k === 'copy') { const l = S.lang === 'en' ? 'en' : 'ro'; const t = '„' + txt(g, l) + '”\n— ' + label(g, l); try { A && A.copyText ? A.copyText(t) : clipCopy(t); } catch (e) {} closeSheet(); toast(T('Copiat')); }
+      else if (k === 'copy') { const l = S.lang === 'en' ? 'en' : 'ro'; const t = '„' + txt(g, l) + '”\n— ' + label(g, l); try { A && A.copyText ? A.copyText(t) : clipCopy(t); } catch (e) {} closeSheet(); toast(L('Copiat', 'Copied')); }
     });
     body.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { S.lang = b.dataset.ml; persist(); hap(0); body.querySelectorAll('[data-ml]').forEach(x => x.classList.toggle('on', x === b)); refresh(); });
   });
@@ -970,7 +1010,7 @@ function share(g) {
   if (S.lang === 'both') s += '\n\n"' + txt(g, 'en') + '"\n— ' + label(g, 'en') + ' (KJV)';
   if (A && A.share) A.share(s);
   else if (navigator.share) navigator.share({ text: s }).catch(() => {});
-  else { try { clipCopy(s); toast(T('Copiat')); } catch (e) {} }
+  else { try { clipCopy(s); toast(L('Copiat', 'Copied')); } catch (e) {} }
 }
 
 /* ---------- modes ---------- */
@@ -980,7 +1020,7 @@ function setMode(m, g) {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   if (m === 'read') { RD = { base: g != null ? g : (S.readPos || 0), i: 0 }; }
   if (m === T('plan')) {
-    if (!S.plan) { mode = prevMode === T('plan') ? 'read' : prevMode; document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode)); openPlans(); toast(T('Alege un plan de citire')); return; }
+    if (!S.plan) { mode = prevMode === T('plan') ? 'read' : prevMode; document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode)); openPlans(); toast(L('Alege un plan de citire', 'Choose a reading plan')); return; }
     const pd = planData(S.plan), pp = planProgress(S.plan);
     const st0 = planState(S.plan), sp = st0.pos;
     PL = { base: g != null ? g : (sp != null && sp >= 0 && sp < pd.verses.length && sp > 0) ? sp : (() => { const a = pd.dayStart[pp.next], e = pp.next + 1 < pd.days.length ? pd.dayStart[pp.next + 1] : pd.verses.length; for (let i = a; i < e; i++) if (!hasRead(pd.verses[i])) return i; return a; })(), i: 0 };
@@ -1001,10 +1041,11 @@ function renderSheet() {
   $('#sheetTitle').textContent = top.title; $('#sheetBody').innerHTML = top.html; $('#sheetBody').scrollTop = 0; $('#sheet').scrollTop = 0; document.documentElement.scrollTop = document.body.scrollTop = 0;
   $('#sheetBack').classList.toggle('hidden', sheetStack.length < 2);
   $('#sheet').classList.remove('hidden'); $('#scrim').classList.remove('hidden'); document.documentElement.classList.add('sheeted');
-  $('#sheetBody').classList.toggle('ios', top.title === T('Setări') || top.title === 'Settings');
+  $('#sheetBody').classList.toggle('ios', top.title === L('Setări', 'Settings') || top.title === 'Settings');
   $('#sheetBody').scrollTop = 0;
   $('#sheet').style.setProperty('--fs', S.fs);
   top.mount && top.mount($('#sheetBody'));
+  $('#sheetBody').querySelectorAll('.sw').forEach(b => { b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', b.classList.contains('on') ? 'true' : 'false'); if (!b.getAttribute('aria-label')) { const row = b.closest('.row') || b.parentElement; const t = row ? (row.querySelector('span,b') || row).textContent.trim() : ''; if (t) b.setAttribute('aria-label', t.slice(0, 80)); } });
 }
 function scrollTo(body, el, center, smooth) {
   const top = el.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - (center ? (body.clientHeight - el.offsetHeight) / 2 : 8);
@@ -1014,15 +1055,22 @@ function closeSheet() { document.documentElement.classList.remove('sheeted'); $(
 function sheetBack() { if (sheetStack.length > 1) { sheetStack.pop(); renderSheet(); } else closeSheet(); }
 $('#sheetClose').innerHTML = I.close; $('#sheetBack').innerHTML = I.back;
 $('#sheetClose').onclick = closeSheet; $('#scrim').onclick = closeSheet; $('#sheetBack').onclick = sheetBack;
-window.onAndroidBack = function () { if (STUDY.open && $('#sheet').classList.contains('hidden')) { if (stClosePv()) return true; { const fb = $('#stFindBox'); if (fb && !fb.classList.contains('hidden')) { stToggleFind(false); return true; } } if (stGoBack()) return true; const pp = $('#stPop'); if (pp && !pp.classList.contains('hidden')) { pp.classList.add('hidden'); return true; } closeStudy(); return true; } if (GT && !GT.done && !GT.hidden && $('#sheet').classList.contains('hidden')) { GT.hidden = true; renderGate(); return true; } if (!$('#sheet').classList.contains('hidden')) { sheetBack(); return true; } if (!$('#drawer').classList.contains('hidden')) { closePlans(); return true; } if (mode !== 'read') { setMode('read'); return true; } return false; };
+let backAt = 0;
+window.onAndroidBack = function () {
+  if (COACH.on) { coachStop(); return true; }
+  { const p = $('#fnPop'); if (p) { p.remove(); return true; } }
+  { const o = $('#ctxOv'); if (o) { o.remove(); return true; } }
+  if ($('#chron')) { crClose(); return true; }
+  { const z = $('#sleepScr'); if (z && z.offsetParent !== null && getComputedStyle(z).display !== 'none' && !z.classList.contains('hidden')) { z.click(); return true; } }
+  if (STUDY.open && $('#sheet').classList.contains('hidden')) { if (stClosePv()) return true; { const fb = $('#stFindBox'); if (fb && !fb.classList.contains('hidden')) { stToggleFind(false); return true; } } if (stGoBack()) return true; const pp = $('#stPop'); if (pp && !pp.classList.contains('hidden')) { pp.classList.add('hidden'); return true; } closeStudy(); return true; } if (GT && !GT.done && !GT.hidden && $('#sheet').classList.contains('hidden')) { GT.hidden = true; renderGate(); return true; } if (!$('#sheet').classList.contains('hidden')) { sheetBack(); return true; } if (!$('#drawer').classList.contains('hidden')) { closePlans(); return true; } if (mode !== 'read') { setMode('read'); return true; } const now = Date.now(); if (now - backAt < 2200) return false; backAt = now; toast(L('Mai apasă o dată ca să ieși', 'Press back again to exit')); return true; };
 
 function openChapter(g, push) {
   const r = ref(g); const l = S.lang === 'en' ? 'en' : 'ro';
-  const vs = BIB[l][r.b][r.c].map((t, i) => txt(G(r.b, r.c, i), l));
-  let h = '<button class="btn" data-go="' + g + '">' + I.book + T(' Citește de aici</button><button class="btn ghost" id="narr">') + I.headphones + T(' Ascultă cu narator</button>');
-  if (r.c > 0) h += '<button class="btn ghost" data-ch="' + G(r.b, r.c - 1, 0) + T('">‹ Cap. ') + r.c + '</button>';
-  if (r.c < VC[r.b].length - 1) h += '<button class="btn ghost" data-ch="' + G(r.b, r.c + 1, 0) + T('">Cap. ') + (r.c + 2) + ' ›</button>';
-  h += T('<div class="hint" style="margin:0 0 8px">Atinge un verset pentru trimiteri și cuvintele originale.</div><div class="chapter">') + vs.map((t, i) => '<p data-g="' + G(r.b, r.c, i) + '" class="' + (i === r.v ? 'hl' : '') + '"><sup>' + (i + 1) + '</sup>' + esc(t) + '</p>').join('') + '</div>';
+  const vs = (BIB[l] || BIB.ro)[r.b][r.c].map((t, i) => txt(G(r.b, r.c, i), BIB[l] ? l : 'ro'));
+  let h = '<button class="btn" data-go="' + g + '">' + I.book + L(' Citește de aici</button><button class="btn ghost" id="narr">', ' Read from here</button><button class="btn ghost" id="narr">') + I.headphones + L(' Ascultă cu narator</button>', ' Listen with narrator</button>');
+  if (r.c > 0) h += '<button class="btn ghost" data-ch="' + G(r.b, r.c - 1, 0) + L('">‹ Cap. ', '">‹ Ch. ') + r.c + '</button>';
+  if (r.c < VC[r.b].length - 1) h += '<button class="btn ghost" data-ch="' + G(r.b, r.c + 1, 0) + L('">Cap. ', '">Ch. ') + (r.c + 2) + ' ›</button>';
+  h += L('<div class="hint" style="margin:0 0 8px">Atinge un verset pentru trimiteri și cuvintele originale.</div><div class="chapter">', '<div class="hint" style="margin:0 0 8px">Tap a verse for cross-references and original words.</div><div class="chapter">') + vs.map((t, i) => '<p data-g="' + G(r.b, r.c, i) + '" class="' + (i === r.v ? 'hl' : '') + '"><sup>' + (i + 1) + '</sup>' + esc(t) + '</p>').join('') + '</div>';
   const mount = body => {
     const hl = body.querySelector('.hl'); if (hl && r.v > 1) setTimeout(() => scrollTo(body, hl, true), 30);
     body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { closeSheet(); setMode('read', +b.dataset.go); });
@@ -1037,9 +1085,9 @@ function booksHtml(list) {
   const l = S.lang === 'en' ? 'en' : 'ro'; const cb = ref(S.readPos || 0).b;
   const btn = b => '<button data-b="' + b + '" class="' + (b === cb ? 'cur' : '') + '">' + esc(BK[l][b]) + '</button>';
   if (list) return '<div class="grid">' + list.map(btn).join('') + '</div>';
-  let h = T('<div class="sec">Vechiul Testament</div><div class="grid">');
+  let h = L('<div class="sec">Vechiul Testament</div><div class="grid">', '<div class="sec">Old Testament</div><div class="grid">');
   for (let b = 0; b < 39; b++) h += btn(b);
-  h += T('</div><div class="sec">Noul Testament</div><div class="grid">');
+  h += L('</div><div class="sec">Noul Testament</div><div class="grid">', '</div><div class="sec">New Testament</div><div class="grid">');
   for (let b = 39; b < NB; b++) h += btn(b);
   return h + '</div>';
 }
@@ -1053,7 +1101,7 @@ function openChapters(b) {
 }
 function openVersePick(b, c) {
   const l = S.lang === 'en' ? 'en' : 'ro'; const rp = ref(S.readPos || 0);
-  let h = '<button class="btn" id="whole">' + I.book + T(' Citește tot capitolul</button><div class="sec">Alege versetul</div><div class="grid ch">');
+  let h = '<button class="btn" id="whole">' + I.book + L(' Citește tot capitolul</button><div class="sec">Alege versetul</div><div class="grid ch">', ' Read the whole chapter</button><div class="sec">Choose the verse</div><div class="grid ch">');
   for (let v = 0; v < VC[b][c]; v++) h += '<button data-v="' + v + '" class="' + (rp.b === b && rp.c === c && rp.v === v ? 'cur' : '') + '">' + (v + 1) + '</button>';
   h += '</div>';
   openSheet(BK[l][b] + ' ' + (c + 1), h, body => {
@@ -1108,7 +1156,7 @@ function openSaved(which) {
   let h = '<div class="seg" style="margin-bottom:12px;display:inline-flex"><button data-w="saved" class="' + (which === 'saved' ? 'on' : '') + '">' + L('Salvate', 'Saved') + ' (' + Object.keys(S.saved).length + ')</button><button data-w="liked" class="' + (which === 'liked' ? 'on' : '') + '">' + L('Apreciate', 'Liked') + ' (' + Object.keys(S.liked).length + ')</button></div>';
   if (which === 'liked') {
     const gs = Object.keys(S.liked).sort((a, b) => S.liked[b] - S.liked[a]).map(Number);
-    h += listItems(gs, T('Niciun verset apreciat încă.<br>Atinge de două ori un verset.'), true);
+    h += listItems(gs, L('Niciun verset apreciat încă.<br>Atinge de două ori un verset.', 'No liked verses yet.<br>Double-tap a verse.'), true);
   } else {
     const all = Object.keys(S.saved).sort((a, b) => S.saved[b] - S.saved[a]).map(Number);
     const l = S.lang === 'en' ? 'en' : 'ro';
@@ -1118,7 +1166,7 @@ function openSaved(which) {
     h += '<button class="ccard new" data-new="1"><div class="ccover2 plus">+</div><b>' + L('Colecție nouă', 'New collection') + '</b><small>&nbsp;</small></button></div>';
     if (!all.length) h += '<p class="hint">' + L('Salvează un verset: ține apăsat pe ❤ sau deschide versetul și apasă „Salvează”.', 'Save a verse: long-press ❤ or open the verse and tap “Save”.') + '</p>';
   }
-  openSheet(T('Versetele mele'), h, body => {
+  openSheet(L('Versetele mele', 'My verses'), h, body => {
     body.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { sheetStack.pop(); openSaved(b.dataset.w); });
     body.querySelectorAll('[data-del]').forEach(b => b.onclick = ev => { ev.stopPropagation(); delete S.liked[b.dataset.del]; persist(); refresh(); sheetStack.pop(); openSaved(which); });
     body.querySelectorAll('.item').forEach(it => it.onclick = () => openVerse(+it.dataset.g, true));
@@ -1141,7 +1189,7 @@ function openCollection(id) {
   const gs = Object.keys(src).sort((a, b) => src[b] - src[a]).map(Number);
   let h = '';
   if (!isAll) h += '<div class="colbar"><button class="btn ghost" id="ren" style="margin:0">✎ ' + L('Redenumește', 'Rename') + '</button><button class="btn ghost" id="delc" style="margin:0;color:#ff8a8a">' + L('Șterge colecția', 'Delete collection') + '</button></div><div id="renbox" class="newcol hidden"><input id="rnv" class="search" maxlength="40" value="' + esc(c.name) + '"><button class="btn" id="rnok" style="margin:0">OK</button></div>';
-  h += listItems(gs, isAll ? T('Nimic salvat încă.<br>Apasă pe semnul de carte de pe un verset.') : L('Colecția e goală.<br>Când salvezi un verset, bifeaz-o.', 'This collection is empty.<br>Tick it when you save a verse.'), true);
+  h += listItems(gs, isAll ? L('Nimic salvat încă.<br>Apasă pe semnul de carte de pe un verset.', 'Nothing saved yet.<br>Tap the bookmark on a verse.') : L('Colecția e goală.<br>Când salvezi un verset, bifeaz-o.', 'This collection is empty.<br>Tick it when you save a verse.'), true);
   if (!isAll && gs.length) h += '<p class="hint">' + L('🗑 scoate versetul doar din această colecție.', '🗑 removes the verse from this collection only.') + '</p>';
   openSheet(isAll ? L('Toate salvatele', 'All saved') : c.name, h, body => {
     body.querySelectorAll('.item').forEach(it => it.onclick = () => openVerse(+it.dataset.g, true));
@@ -1157,7 +1205,7 @@ function openCollection(id) {
 /* search */
 const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[șş]/g, 's').replace(/[țţ]/g, 't').toLowerCase();
 const NORMC = {};
-function normAll(l) { if (NORMC[l]) return NORMC[l]; const a = new Array(TOTAL); let i = 0; for (const b of BIB[l]) for (const c of b) for (const v of c) a[i++] = norm(l === 'en' ? v.replace(/\{([^|}]*)\|[\d.]+\}/g, '$1') : v); return NORMC[l] = a; }
+function normAll(l) { if (NORMC[l]) return NORMC[l]; if (!BIB[l]) { if (l === 'en') loadData('en'); return new Array(TOTAL).fill(''); } const a = new Array(TOTAL); let i = 0; for (const b of BIB[l]) for (const c of b) for (const v of c) a[i++] = norm(l === 'en' ? v.replace(/\{([^|}]*)\|[\d.]+\}/g, '$1') : v); return NORMC[l] = a; }
 /* word forms: 'iubire' -> 'iub' matches iubit, iubește…; 'loving' -> 'lov' matches love, loved, loveth */
 function qStem(ns, l) {
   if (!/^[a-z]{4,}$/.test(ns)) return null;
@@ -1227,8 +1275,8 @@ function parseRef(q) {
 let lastQ = '';
 function openSearch() {
   lastQ = '';
-  const h = T('<div class="sbar"><input class="search" id="q" placeholder="Caută: cuvinte, carte, „Ioan 3:16”, „G25”" autocomplete="off"><button id="qx" class="qx hidden">✕</button></div><div class="hint">Caută în ') + (S.lang === 'en' ? 'KJV' : 'Cornilescu') + T(' · diacriticele nu contează · sau alege cartea de mai jos</div><div id="res"></div><div id="browse">') + booksHtml() + '</div>';
-  openSheet(T('Caută și alege'), h, body => {
+  const h = L('<div class="sbar"><input class="search" id="q" placeholder="Caută: cuvinte, carte, „Ioan 3:16”, „G25”" autocomplete="off"><button id="qx" class="qx hidden">✕</button></div><div class="hint">Caută în ', '<div class="sbar"><input class="search" id="q" placeholder="Search: words, book, “John 3:16”, “G25”" autocomplete="off"><button id="qx" class="qx hidden">✕</button></div><div class="hint">Searching ') + (S.lang === 'en' ? 'KJV' : 'Cornilescu') + L(' · diacriticele nu contează · sau alege cartea de mai jos</div><div id="res"></div><div id="browse">', ' · diacritics don\'t matter · or choose a book below</div><div id="res"></div><div id="browse">') + booksHtml() + '</div>';
+  openSheet(L('Caută și alege', 'Search & browse'), h, body => {
     const q = body.querySelector('#q'); const res = body.querySelector('#res'); const br = body.querySelector('#browse'); const qx = body.querySelector('#qx'); let t = 0;
     const bindBooks = el => el.querySelectorAll('[data-b]').forEach(x => x.onclick = () => openChapters(+x.dataset.b));
     bindBooks(br);
@@ -1239,17 +1287,17 @@ function openSearch() {
       if (s.length < 2) { res.innerHTML = ''; br.classList.remove('hidden'); return; }
       br.classList.add('hidden');
       const nq = norm(s); const bm = []; for (let b = 0; b < NB; b++) if (norm(BK.ro[b]).startsWith(nq) || norm(BK.en[b]).startsWith(nq) || (nq.length >= 3 && norm(BK.ro[b]).includes(nq))) bm.push(b);
-      const booksPart = bm.length ? T('<div class="sec">Cărți</div>') + booksHtml(bm) : '';
+      const booksPart = bm.length ? L('<div class="sec">Cărți</div>', '<div class="sec">Books</div>') + booksHtml(bm) : '';
       const l = S.lang === 'en' ? 'en' : 'ro';
       const sm = s.trim().match(/^([HhGg])\s*0*(\d{1,4})$/);
-      if (sm) { const code = sm[1].toUpperCase() + (+sm[2]); if (lexEntry(code)) { res.innerHTML = T('<div class="sec">Strong</div><button class="mitem" id="goS">') + I.book + code + ' – ' + esc(lexEntry(code)[0]) + ' (' + esc(lexEntry(code)[1]) + ')</button>'; res.querySelector('#goS').onclick = () => openWord(code, true); } else { loadLex(run); res.innerHTML = T('<div class="empty">Se încarcă dicționarul…</div>'); } return; }
+      if (sm) { const code = sm[1].toUpperCase() + (+sm[2]); if (lexEntry(code)) { res.innerHTML = T('<div class="sec">Strong</div><button class="mitem" id="goS">') + I.book + code + ' – ' + esc(lexEntry(code)[0]) + ' (' + esc(lexEntry(code)[1]) + ')</button>'; res.querySelector('#goS').onclick = () => openWord(code, true); } else { loadLex(run); res.innerHTML = L('<div class="empty">Se încarcă dicționarul…</div>', '<div class="empty">Loading dictionary…</div>'); } return; }
       const rg = parseRef(s); let out = booksPart;
-      if (rg != null) out += T('<div class="sec">Referință</div>') + listItems([rg], '', false);
+      if (rg != null) out += L('<div class="sec">Referință</div>', '<div class="sec">Reference</div>') + listItems([rg], '', false);
       const ns = norm(s); const arr = normAll(l); const hits = [];
       if (ns.length >= 2) for (let i = 0; i < TOTAL && hits.length < 200; i++) if (arr[i].includes(ns)) hits.push(i);
       const moreBtn = '<button class="btn ghost qmore" id="qMore">⋯ ' + L('Mai mult: toate formele, engleză/română, cuvinte originale', 'More: all forms, Romanian/English, original words') + '</button>';
-      if (!hits.length && rg == null) out += '<div class="empty">' + T('Niciun rezultat.') + '</div>' + moreBtn;
-      else { if (hits.length) out += '<div class="sec">' + (hits.length >= 200 ? '200+' : hits.length) + T(' rezultate</div>') + listItems(hits, '', false); out += moreBtn; }
+      if (!hits.length && rg == null) out += '<div class="empty">' + L('Niciun rezultat.', 'No results.') + '</div>' + moreBtn;
+      else { if (hits.length) out += '<div class="sec">' + (hits.length >= 200 ? '200+' : hits.length) + L(' rezultate</div>', ' results</div>') + listItems(hits, '', false); out += moreBtn; }
       res.innerHTML = out; if (ns.length >= 3) searchMore(res, s);
       res.querySelector('#qMore').onclick = () => openSearchMore(s);
       if (ns.length >= 3) res.querySelectorAll('.x').forEach(x => { const raw = x.textContent; const nr = norm(raw); const p = nr.indexOf(ns); if (p >= 0) x.innerHTML = esc(raw.slice(0, p)) + '<mark>' + esc(raw.slice(p, p + ns.length)) + '</mark>' + esc(raw.slice(p + ns.length)); });
@@ -1398,7 +1446,7 @@ function coachSteps() {
     { el: () => q1('#sheet:not(.hidden) #qMore'), live: 1, pre: () => { if (!q1('#sheet:not(.hidden) #q')) { openSearch(); const i = q1('#q'); if (i) { i.value = UI_EN ? 'love' : 'iubire'; i.dispatchEvent(new Event('input')); } } }, t: L('Mai mult', 'More'), x: L('Dacă vrei mai mult sau nu găsești nimic: toate formele cuvântului, rezultatele din cealaltă limbă și cuvântul original din ebraică/greacă.', 'If you want more or find nothing: every form of the word, results in the other language and the original Hebrew/Greek word.'), ex: L('iubire → iubit, iubește, iubesc… + agape, ahav.', 'love → loved, loveth… + agape, ahav.') },
     { el: () => q1('#sheet:not(.hidden) #smO [data-so]') || q1('#sheet:not(.hidden) #smO'), live: 1, pre: () => { if (!q1('#sheet:not(.hidden) #smO')) openSearchMore(UI_EN ? 'love' : 'iubire'); }, t: L('Cuvântul original găsit', 'The original word found'), x: L('Căutarea îți recomandă cuvintele din ebraică și greacă care stau în spatele traducerii, plus familia lor (rădăcină și derivate).', 'Search recommends the Hebrew and Greek words behind the translation, plus their family (root and derivatives).'), ex: L('iubire → ἀγαπάω agapao (G25), אהב ahav (H157) → familia: agape, agapetos.', 'love → ἀγάπη agape (G26), אהב ahav (H157) → family: agapao, agapetos.') },
     { el: () => q1('[data-mode=plan]'), pre: reset, t: L('Plan și Citește', 'Plan and Read'), x: L('„Citește” e fluxul de versete. „Plan” îți arată citirea de azi din planul ales.', '“Read” is the verse feed. “Plan” shows today’s reading from your chosen plan.'), ex: L('Plan cronologic într-un an → azi: Geneza 1–3.', 'One-year chronological plan → today: Genesis 1–3.') },
-    { el: () => q1('#btnUiLang'), t: L('Limba aplicației', 'App language'), x: L('Schimbă toată aplicația între română și engleză: meniuri, explicații, dicționar.', 'Switch the whole app between Romanian and English: menus, explanations, dictionary.'), ex: L('RO → EN: meniul devine „Settings”, „Search”…', 'EN → RO: the menu becomes „Setări”, „Caută”…') },
+    { el: () => q1('#btnUiLang'), t: L('Limba aplicației', 'App language'), x: L('Globul 🌐 schimbă toată aplicația între română și engleză: meniuri, explicații, dicționar. „RO” din dreapta schimbă doar limba versetului.', 'Switch the whole app between Romanian and English: menus, explanations, dictionary.'), ex: L('RO → EN: meniul devine „Settings”, „Search”…', 'EN → RO: the menu becomes „Setări”, „Caută”…') },
     { el: () => q1('#btnPlans'), t: L('Planuri de citire', 'Reading plans'), x: L('Alegi un plan și citești pe zile. Planul ține minte unde ai rămas, chiar dacă schimbi planul sau închizi aplicația; jos vezi ziua, procentul și versetul la care ești.', 'Pick a plan and read day by day. The plan remembers where you stopped, even if you switch plans or close the app; at the bottom you see the day, the percentage and your current verse.'), ex: L('„Noul Testament în 90 de zile · ziua 1/90 · 2% (Mat. 1:8)”.', '“New Testament in 90 days · day 1/90 · 2% (Matt. 1:8)”.') },
     { el: () => q1('#btnSleep'), t: L('Somn', 'Sleep'), x: L('Ascultă Biblia la culcare; temporizatorul oprește singur audio și stinge ecranul.', 'Listen to the Bible at bedtime; the timer stops the audio and dims the screen.'), ex: L('Psalmii, 20 de minute → apoi se oprește.', 'Psalms, 20 minutes → then it stops.') },
     { el: () => q1('#btnMenu'), live: 1, t: L('Meniul', 'The menu'), x: L('Aici sunt studiul, cronologia, dicționarul, statisticile și setările.', 'Study, timeline, dictionary, stats and settings live here.'), ex: L('Atinge ☰.', 'Tap ☰.') },
@@ -1422,8 +1470,55 @@ function coachSteps() {
     { t: L('Gata! 🎉', 'Done! 🎉'), x: L('Ai văzut toate funcțiile principale. Turul îl reiei oricând din Meniu ☰ → Ghid complet.', 'You’ve seen all the main features. Replay the tour anytime from Menu ☰ → Full guide.'), ex: L('Sfat: atinge orice cuvânt din versetul de azi.', 'Tip: tap any word in today’s verse.'), pre: reset, end: 1 }
   ];
 }
-function coachStart(at) {
-  coachStop(); COACH.steps = coachSteps(); COACH.on = true; COACH.i = at || 0;
+const CH_IDX = { base: [1, 5, 6, 20, 21, 22, 23, 24, 30, 31, 33], orig: [2, 3, 4, 25], ppl: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19], search: [26, 27, 28, 29], study: [35, 36, 37, 38, 39, 40, 41, 42, 43], more: [32, 34, 44, 45, 46, 47, 48, 49, 50, 51], sum: [1, 2, 5, 25, 26, 32] };
+function chName(k) { return ({ base: L('Citire și butoane', 'Reading and buttons'), orig: L('Cuvinte originale', 'Original words'), ppl: L('Persoane, hartă, călătorii', 'People, map, journeys'), search: L('Căutare', 'Search'), study: L('Mod studiu', 'Study mode'), more: L('Planuri, cronologie, meniu', 'Plans, timeline, menu'), sum: L('Tur sumar', 'Quick tour'), all: L('Tur complet', 'Full tour') })[k]; }
+function coachSet(set) {
+  const all = coachSteps(); if (!set || set === 'all') return all;
+  const q1 = s => document.querySelector(s), idx = CH_IDX[set] || [];
+  const pick = idx.map(i => all[i]).filter(Boolean);
+  const intro = { t: set === 'sum' ? L('Tur sumar', 'Quick tour') : L('Prima dată aici? ', 'First time here? ') + chName(set), x: set === 'sum' ? L('Îți arăt în ' + (pick.length + 2) + ' pași ce e mai important, apoi unde găsești celelalte tururi.', 'In ' + (pick.length + 2) + ' steps I show you the essentials, then where the other tours are.') : L('Îți arăt în ' + pick.length + ' pași cum funcționează, pe un exemplu. Atinge zona încercuită sau „Următorul”.', 'I show you in ' + pick.length + ' steps how it works, on an example. Tap the circled area or “Next”.'), ex: L('Nu acum? Apasă „Ieși”; turul îl găsești oricând în Meniu ☰ → Ghid complet.', 'Not now? Press “Exit”; find the tour anytime in Menu ☰ → Full guide.'), pre: () => {} };
+  const tail = [];
+  const clean = () => { const p = q1('#fnPop'); if (p) p.remove(); const o = q1('#ctxOv'); if (o) o.remove(); if (q1('#study')) closeStudy(); if (sheetOpen()) closeSheet(); crClose(); };
+  if (set === 'sum') {
+    tail.push({ el: () => q1('#btnMenu'), live: 1, pre: clean, t: L('Unde sunt celelalte tururi', 'Where the other tours are'), x: L('Toate tururile sunt în meniu. Atinge ☰.', 'All tours live in the menu. Tap ☰.'), ex: L('Meniu ☰ → Ghid complet.', 'Menu ☰ → Full guide.') });
+    tail.push({ el: () => q1('#sheet:not(.hidden) [data-m=guide]'), pre: () => { if (!q1('#sheet:not(.hidden) [data-m=guide]')) openMenu(); }, t: L('Ghid complet', 'Full guide'), x: L('Aici alegi turul complet sau doar un capitol: cuvinte originale, persoane și hartă, căutare, mod studiu, planuri. În plus, prima dată când folosești o funcție nouă, îți arăt automat un tur scurt al ei.', 'Pick the full tour or a single chapter here: original words, people and map, search, study mode, plans. Also, the first time you use a new feature, a short tour of it starts by itself.'), ex: L('Deschizi prima dată harta → pornește turul „Persoane, hartă, călătorii”.', 'Open the map for the first time → the “People, map, journeys” tour starts.') });
+  }
+  tail.push({ t: L('Gata! 🎉', 'Done! 🎉'), x: set === 'sum' ? L('Ai văzut ce e mai important. Restul îl descoperi pe rând, cu tururi scurte la prima folosire.', 'You’ve seen the essentials. The rest comes as short tours the first time you use it.') : L('Asta a fost tot pentru „' + chName(set) + '”.', 'That’s it for “' + chName(set) + '”.'), ex: L('Celelalte tururi: Meniu ☰ → Ghid complet.', 'Other tours: Menu ☰ → Full guide.'), pre: clean, end: 1 });
+  return [intro].concat(pick, tail);
+}
+function wordHint() {
+  if (S.wordHint || !S.tour || COACH.on || document.getElementById('tour') || sheetOpen() || document.querySelector('#ctxOv,#chron,#study')) return;
+  const c = [...document.querySelectorAll('#feed .card')].find(x => { const r = x.getBoundingClientRect(); return r.top > -innerHeight / 2 && r.top < innerHeight / 2; }); if (!c) return;
+  const ws = [...c.querySelectorAll('.verse .w')]; const w = ws.find(x => /^(Dumnezeu|God|Domnul|LORD|Isus|Jesus)$/.test(x.textContent)) || ws.slice().sort((a, b) => b.textContent.length - a.textContent.length)[0]; if (!w) return;
+  S.wordHint = 1; persist();
+  const r = w.getBoundingClientRect(), b = document.createElement('div'); b.className = 'whint-b'; b.textContent = L('👆 Atinge un cuvânt ca să vezi originalul', '👆 Tap a word to see the original');
+  document.body.appendChild(b); b.style.left = Math.max(10, Math.min(innerWidth - b.offsetWidth - 10, r.left + r.width / 2 - b.offsetWidth / 2)) + 'px'; b.style.top = Math.max(70, r.top - b.offsetHeight - 12) + 'px';
+  w.classList.add('whint'); const off = () => { b.remove(); w.classList.remove('whint'); document.removeEventListener('pointerdown', off, true); };
+  document.addEventListener('pointerdown', off, true); setTimeout(off, 5000);
+}
+function subTour(ch) {
+  if (!S.tour || S.coachDone || COACH.on || document.getElementById('tour')) return; S.chSeen = S.chSeen || {}; if (S.chSeen[ch]) return;
+  S.chSeen[ch] = 1; persist(); setTimeout(() => { if (!COACH.on) coachStart(0, ch); }, 800);
+}
+function openTourMenu() {
+  const n = k => (k === 'all' ? coachSteps().length : (CH_IDX[k] || []).length + (k === 'sum' ? 4 : 2));
+  const row = (k, ic, sub) => '<button class="mitem" data-tr="' + k + '"><b>' + ic + ' ' + esc(chName(k)) + '</b><small>' + n(k) + L(' pași', ' steps') + (sub ? ' · ' + sub : '') + '</small></button>';
+  const h = '<p class="hint">' + L('Alege un tur. Atingi zona încercuită ca să încerci funcția sau „Următorul” ca să mergi mai departe.', 'Pick a tour. Tap the circled area to try a feature or “Next” to move on.') + '</p>' +
+    row('all', '▶', L('toate funcțiile, ~6 min', 'every feature, ~6 min')) + row('sum', '⚡', L('ce e mai important, ~1 min', 'the essentials, ~1 min')) +
+    '<div class="sec">' + L('Pe capitole', 'By chapter') + '</div>' + row('base', '📖') + row('orig', 'אΩ') + row('ppl', '🗺') + row('search', '🔍') + row('study', '✍') + row('more', '🕰') +
+    '<div class="sec">' + L('Fără tur', 'Without a tour') + '</div><button class="mitem" data-tr="list"><b>📋 ' + L('Lista funcțiilor', 'Feature list') + '</b><small>' + L('ce face fiecare funcție, cu buton spre ea', 'what each feature does, with a button to it') + '</small></button>';
+  openSheet(L('Ghid complet', 'Full guide'), h, body => body.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const k = b.dataset.tr; if (k === 'list') { openGuide(); return; } closeSheet(); setTimeout(() => coachStart(0, k), 250); }));
+}
+function openWelcome() {
+  if (document.getElementById('tour')) return;
+  const el = document.createElement('div'); el.id = 'tour'; document.body.appendChild(el);
+  el.innerHTML = '<div class="tr-card wl" role="dialog" aria-modal="true"><div class="tr-ic">👋</div><h3>' + L('Bun venit în Scroll Biblia', 'Welcome to Scroll Biblia') + '</h3><p>' + L('Vrei să-ți arăt cum funcționează? Turul încercuiește butoanele reale și îți dă exemple.', 'Shall I show you how it works? The tour circles the real buttons and gives examples.') + '</p>' +
+    '<button class="btn" data-w="all">▶ ' + L('Tur complet', 'Full tour') + ' <small>~6 min</small></button><button class="btn ghost" data-w="sum">⚡ ' + L('Tur sumar', 'Quick tour') + ' <small>~1 min</small></button><button class="btn ghost" data-w="skip">' + L('Sari peste', 'Skip') + '</button>' +
+    '<p class="tr-note">' + L('Dacă sari, îți arăt câte un tur scurt prima dată când folosești o funcție nouă.', 'If you skip, I show a short tour the first time you use a new feature.') + '</p></div>';
+  el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const w = b.dataset.w; el.remove(); S.tour = 1; persist(); if (w !== 'skip') setTimeout(() => coachStart(0, w), 200); else { toast(L('Turul e oricând în Meniu → Ghid complet', 'The tour is always in Menu → Full guide')); setTimeout(wordHint, 2200); } });
+}
+function coachStart(at, set) {
+  coachStop(); COACH.set = set || 'all'; if (/^(all|sum|orig)$/.test(COACH.set)) S.wordHint = 1; COACH.steps = coachSet(set); COACH.on = true; COACH.i = at || 0;
   const o = document.createElement('div'); o.id = 'coach';
   o.innerHTML = '<div class="cb" data-b="t"></div><div class="cb" data-b="b"></div><div class="cb" data-b="l"></div><div class="cb" data-b="r"></div><div class="cring"></div><div class="ccard" role="dialog" aria-live="polite"></div>';
   document.body.appendChild(o);
@@ -1450,11 +1545,11 @@ function coachShow() {
   const n = COACH.steps.length;
   card.innerHTML = '<div class="cc-n">' + (COACH.i + 1) + ' / ' + n + '<div class="cc-bar"><i style="width:' + Math.round((COACH.i + 1) / n * 100) + '%"></i></div></div><h3>' + esc(st.t) + '</h3><p>' + esc(st.x) + '</p>' + (st.ex ? '<div class="cc-ex"><b>' + L('Exemplu', 'Example') + '</b> ' + esc(st.ex) + '</div>' : '') +
     (st.el ? '<div class="cc-tip">' + (st.live ? L('👆 Atinge zona încercuită ca s-o încerci', '👆 Tap the circled area to try it') : L('👆 Atinge zona încercuită sau „Următorul”', '👆 Tap the circled area or “Next”')) + '</div>' : '') +
-    '<div class="cc-btns"><button class="cc-x">' + L('Ieși', 'Exit') + '</button>' + (COACH.i ? '<button class="cc-p">←</button>' : '') + (st.end ? '<button class="cc-l">' + L('Lista funcțiilor', 'Feature list') + '</button><button class="cc-nx">' + L('Gata', 'Done') + '</button>' : '<button class="cc-nx">' + (COACH.i ? L('Următorul →', 'Next →') : L('Începe →', 'Start →')) + '</button>') + '</div>';
+    '<div class="cc-btns"><button class="cc-x">' + L('Ieși', 'Exit') + '</button>' + (COACH.i ? '<button class="cc-p">←</button>' : '') + (st.end ? '<button class="cc-l">' + L('Alte tururi', 'Other tours') + '</button><button class="cc-nx">' + L('Gata', 'Done') + '</button>' : '<button class="cc-nx">' + (COACH.i ? L('Următorul →', 'Next →') : L('Începe →', 'Start →')) + '</button>') + '</div>';
   card.querySelector('.cc-x').onclick = () => { coachStop(); toast(L('Turul e în Meniu → Ghid complet', 'The tour is in Menu → Full guide')); };
   const p = card.querySelector('.cc-p'); if (p) p.onclick = () => coachGo(-1);
-  card.querySelector('.cc-nx').onclick = () => { if (st.end) { S.coachDone = 1; persist(); } coachGo(1); };
-  const l = card.querySelector('.cc-l'); if (l) l.onclick = () => { coachStop(); S.coachDone = 1; persist(); openGuide(); };
+  card.querySelector('.cc-nx').onclick = () => { if (st.end && COACH.set === 'all') { S.coachDone = 1; persist(); } coachGo(1); };
+  const l = card.querySelector('.cc-l'); if (l) l.onclick = () => { coachStop(); if (COACH.set === 'all') { S.coachDone = 1; persist(); } openTourMenu(); };
   coachPlace();
 }
 function coachPlace() {
@@ -1596,14 +1691,14 @@ function openVerse(g, push, focus, tapped) {
   let h = '<div class="vbox"><p class="vt">' + rich(g, l) + '</p>';
   if (S.lang === 'both' || l === 'ro') h += '<p class="vt2">' + rich(g, l === 'ro' ? 'en' : 'ro') + '</p>';
   h += '</div>';
-  h += '<button class="btn" data-go="' + g + '">' + I.book + T(' Citește de aici</button><button class="btn ghost" data-chap="') + g + T('">Capitolul</button><button class="btn ghost" data-sv="') + g + '">' + (S.saved[g] ? T('Salvat ✓') : T('Salvează')) + '</button><button class="btn ghost" data-nt="' + g + '">' + I.pen + ' ' + L('În notițe', 'To notes') + '</button>';
+  h += '<button class="btn" data-go="' + g + '">' + I.book + L(' Citește de aici</button><button class="btn ghost" data-chap="', ' Read from here</button><button class="btn ghost" data-chap="') + g + L('">Capitolul</button><button class="btn ghost" data-sv="', '">Chapter</button><button class="btn ghost" data-sv="') + g + '">' + (S.saved[g] ? L('Salvat ✓', 'Saved ✓') : L('Salvează', 'Save')) + '</button><button class="btn ghost" data-nt="' + g + '">' + I.pen + ' ' + L('În notițe', 'To notes') + '</button>';
   const xs = xrefs(g);
-  h += T('<div class="sec" id="xr">Trimiteri (') + xs.length + ')</div>';
-  h += xs.length ? '<div class="chips big">' + xs.map(x => '<button class="chip" data-x="' + x.g + '">' + esc(xlabel(x, l)) + '</button>').join('') + '</div>' : T('<div class="hint">Nu există trimiteri pentru acest verset.</div>');
+  h += L('<div class="sec" id="xr">Trimiteri (', '<div class="sec" id="xr">Cross-references (') + xs.length + ')</div>';
+  h += xs.length ? '<div class="chips big">' + xs.map(x => '<button class="chip" data-x="' + x.g + '">' + esc(xlabel(x, l)) + '</button>').join('') + '</div>' : L('<div class="hint">Nu există trimiteri pentru acest verset.</div>', '<div class="hint">No cross-references for this verse.</div>');
   h += '<div class="chips vlinks" id="vlinks"></div>';
   const ws = origWords(g);
-  h += T('<div class="sec" id="words">Cuvinte originale – ') + (isNT(g) ? T('greacă') : T('ebraică')) + '</div>';
-  if (tapped) h += T('<div class="hint">Ai atins „') + esc(tapped) + T('”. Alege cuvântul corespunzător din lista de mai jos (textul românesc nu e aliniat cuvânt cu cuvânt cu originalul).</div>');
+  h += L('<div class="sec" id="words">Cuvinte originale – ', '<div class="sec" id="words">Original words – ') + (isNT(g) ? L('greacă', 'Greek') : L('ebraică', 'Hebrew')) + '</div>';
+  if (tapped) h += L('<div class="hint">Ai atins „', '<div class="hint">You tapped “') + esc(tapped) + L('”. Alege cuvântul corespunzător din lista de mai jos (textul românesc nu e aliniat cuvânt cu cuvânt cu originalul).</div>', '”. Pick the matching word from the list below (the Romanian text isn\'t aligned word-by-word with the original).</div>');
   h += ws.map(w => { const e = lexEntry(w.s) || ['', '', '', '', '']; return '<button class="orow" data-s="' + w.s + '"><span class="oen">' + esc(w.en) + '</span><span class="oor ' + (w.s[0] === 'H' ? 'heb' : 'grk') + '">' + esc(e[0]) + '</span><span class="otr">' + esc(e[1]) + ' · ' + w.s + '</span><span class="odef">' + esc(shortDef(e, w.s)) + '</span></button>'; }).join('');
   openSheet(label(g, l), h, body => {
     vLinks(body, g);
@@ -1820,7 +1915,7 @@ function openDictSearch() {
     openSheet(L('Dicționar biblic', 'Bible dictionary'), '<input class="search" id="dq" placeholder="' + L('Caută în dicționar (Avraam, altar, cort…)', 'Search the dictionary (Abraham, altar…)') + '" autocomplete="off"><div id="dres"></div><p class="hint">Easton 1897 · Hitchcock · ' + L('atinge un cuvânt dintr-un verset ca să-l deschizi direct', 'tap a word in a verse to open it directly') + '</p>', body => {
       const q = body.querySelector('#dq'), res = body.querySelector('#dres'), keys = Object.keys(DICT_E).concat(Object.keys(DICT_H).filter(k => !DICT_E[k]));
       const run = () => { const v = dNorm(q.value); if (!v) { res.innerHTML = ''; return; } const hit = keys.filter(k => dNorm(k).startsWith(v) || dNorm(dTitle(k)).startsWith(v)).slice(0, 60);
-        res.innerHTML = hit.length ? hit.map(k => '<button class="mitem" data-hw="' + esc(k) + '"><b>' + esc(dTitle(k)) + (dTitle(k) !== k ? ' <small>' + esc(k) + '</small>' : '') + '</b><small>' + esc((dMean(k) || '').slice(0, 40)) + '</small></button>').join('') : '<div class="empty">' + T('Niciun rezultat.') + '</div>';
+        res.innerHTML = hit.length ? hit.map(k => '<button class="mitem" data-hw="' + esc(k) + '"><b>' + esc(dTitle(k)) + (dTitle(k) !== k ? ' <small>' + esc(k) + '</small>' : '') + '</b><small>' + esc((dMean(k) || '').slice(0, 40)) + '</small></button>').join('') : '<div class="empty">' + L('Niciun rezultat.', 'No results.') + '</div>';
         res.querySelectorAll('[data-hw]').forEach(b => b.onclick = () => DICT_E[b.dataset.hw] ? openDict(b.dataset.hw, true) : dictPop(b, { hw: b.dataset.hw })); };
       q.oninput = run; setTimeout(() => q.focus(), 60);
     }, sheetOpen());
@@ -1855,7 +1950,7 @@ function openNaveSearch() {
     openSheet(L('Biblia pe teme (Nave)', 'Topical Bible (Nave)'), '<input class="search" id="nq" placeholder="' + L('Caută o temă (rugăciune, credință, Avraam…)', 'Search a topic (prayer, faith…)') + '" autocomplete="off"><div id="nres"></div><p class="hint">' + L('5.319 teme · ~78.000 de trimiteri · Nave 1896', '5,319 topics · Nave 1896') + '</p>', body => {
       const q = body.querySelector('#nq'), res = body.querySelector('#nres'), keys = Object.keys(NAVE);
       q.oninput = () => { const v = dNorm(q.value); if (!v) { res.innerHTML = ''; return; } const nk = k => dNorm(k), nr = k => dNorm(nvName(k)); const hit = keys.filter(k => nk(k).startsWith(v) || nr(k).startsWith(v)).concat(keys.filter(k => !(nk(k).startsWith(v) || nr(k).startsWith(v)) && (nk(k).includes(v) || nr(k).includes(v)))).slice(0, 60);
-        res.innerHTML = hit.length ? hit.map(k => '<button class="mitem" data-nv="' + esc(k) + '"><b>' + esc(nvName(k)) + '</b><small>' + NAVE[k].length + '</small></button>').join('') : '<div class="empty">' + T('Niciun rezultat.') + '</div>';
+        res.innerHTML = hit.length ? hit.map(k => '<button class="mitem" data-nv="' + esc(k) + '"><b>' + esc(nvName(k)) + '</b><small>' + NAVE[k].length + '</small></button>').join('') : '<div class="empty">' + L('Niciun rezultat.', 'No results.') + '</div>';
         res.querySelectorAll('[data-nv]').forEach(b => b.onclick = () => openNave(b.dataset.nv, true)); };
       setTimeout(() => q.focus(), 60);
     }, sheetOpen());
@@ -1905,6 +2000,7 @@ let alCbs = null;
 /* interlinear: original Hebrew/Greek words in text order (STEPBible TAHOT/TAGNT, CC BY 4.0), one file per book */
 const IL_CB = {};
 function loadIL(b, cb) {
+  if (!window.IL_GLOSS && !loadIL.g) { loadIL.g = 1; const sg = document.createElement('script'); sg.src = 'il_gloss.js'; document.head.appendChild(sg); }
   if (window.IL && window.IL[b]) { cb(); return; } if (IL_CB[b]) { IL_CB[b].push(cb); return; }
   IL_CB[b] = [cb]; const sc = document.createElement('script'); sc.src = 'il' + b + '.js';
   sc.onload = () => { const c = IL_CB[b] || []; delete IL_CB[b]; c.forEach(f => f()); }; sc.onerror = () => { delete IL_CB[b]; }; document.head.appendChild(sc);
@@ -1912,12 +2008,15 @@ function loadIL(b, cb) {
 function ilRo(c, rn, en, g) {
   /* Romanian gloss: the Cornilescu word aligned in this verse, else the first real meaning from the Romanian Strong lexicon */
   if (c === 'H853') return L('(complement)', '(object)');
+  if (c === 'G3588') return L('(articol)', '(the)');
   if (rn[c]) { const w = rn[c], cap = w[0].toUpperCase() + w.slice(1); return g != null && txt(g, 'ro').includes(cap) && !txt(g, 'ro').includes(' ' + w) ? cap : w; }
+  /* glossary built from Cornilescu: the Romanian word it uses most often for this original word */
+  if (window.IL_GLOSS && IL_GLOSS[c]) return IL_GLOSS[c];
   const d = window.LEX_RO && LEX_RO[c]; if (!d) return en;
   for (let seg of String(d).split(';')) { seg = seg.trim();
     if (!seg || /[HG]\d/.test(seg) || /^(din|dintr|rădăcină|plural|aparent|a doua formă|forma|o formă|prescurt|contras|probabil|corespunz|un cuvânt|identic|la fel|variant|vezi|nume|numele|cuvânt|particul|prefix|foarte|folosit)/i.test(seg) || /particulă|primar/i.test(seg)) continue;
     seg = seg.replace(/\([^)]*\)?/g, '').replace(/^(propriu-zis|în special|prin implicație|prin extensie|în general|folosit|figurat|literal)\s*,?\s*/i, '').split(/,| sau |:| în sensul| ca o | în special/)[0].replace(/\s+/g, ' ').trim();
-    if (seg.length > 1) return seg.length > 28 ? seg.slice(0, 26) + '…' : seg; }
+    if (seg.length > 1 && seg.length <= 22) return seg; if (seg.length > 22) break; }
   return en;
 }
 function ilFill(box, g) {
@@ -1996,20 +2095,20 @@ function openWord(code, push, fromG) {
   if (!window.LEX_H) { loadLex(() => openWord(code, push, fromG)); return; }
   if (!window.PEOPLE && typeof loadPeople === 'function') { loadPeople(() => openWord(code, push, fromG)); return; }
   const e = lexEntry(code); const l = S.lang === 'en' ? 'en' : 'ro';
-  if (!e) { toast(T('Intrare negăsită: ') + code); return; }
+  if (!e) { toast(L('Intrare negăsită: ', 'Entry not found: ') + code); return; }
   const heb = code[0] === 'H';
   const linkify = t => esc(t).replace(/\b([HG])(\d{1,4})\b/g, '<a data-s="$1$2">$1$2</a>');
   const oc = occurrences(code);
-  let h = '<div class="wcard"><div class="wor ' + (heb ? 'heb' : 'grk') + '">' + esc(e[0]) + '</div><div class="wtr"><b class="wnm">' + esc(wordName(code, e, fromG)) + '</b> · ' + esc(e[1]) + (e[2] ? ' · <i>' + esc(e[2]) + '</i>' : '') + '</div><div class="wmeta">' + (heb ? T('Ebraică (VT)') : T('Greacă (NT)')) + T(' · Strong ') + code + T(' · apare în ') + oc.gs.length + T(' versete</div></div>');
+  let h = '<div class="wcard"><div class="wor ' + (heb ? 'heb' : 'grk') + '">' + esc(e[0]) + '</div><div class="wtr"><b class="wnm">' + esc(wordName(code, e, fromG)) + '</b> · ' + esc(e[1]) + (e[2] ? ' · <i>' + esc(e[2]) + '</i>' : '') + '</div><div class="wmeta">' + (heb ? L('Ebraică (VT)', 'Hebrew (OT)') : L('Greacă (NT)', 'Greek (NT)')) + T(' · Strong ') + code + L(' · apare în ', ' · appears in ') + oc.gs.length + L(' versete</div></div>', ' verses</div></div>');
   h += personMini(code, fromG) + placeCard(code);
   h += '<button class="btn ghost" id="wnt">' + I.pen + ' ' + L('Pune explicația în notițe', 'Add explanation to notes') + '</button>';
-  h += T('<div class="sec">Semnificație și origine</div><p class="wdef">') + linkify(meaning(code, e) || '—') + '</p>';
-  if (e[4]) h += T('<div class="sec">Cum e tradus în KJV</div><p class="wdef">') + linkify(e[4]) + '</p>';
+  h += L('<div class="sec">Semnificație și origine</div><p class="wdef">', '<div class="sec">Meaning and origin</div><p class="wdef">') + linkify(meaning(code, e) || '—') + '</p>';
+  if (e[4]) h += L('<div class="sec">Cum e tradus în KJV</div><p class="wdef">', '<div class="sec">How the KJV translates it</div><p class="wdef">') + linkify(e[4]) + '</p>';
   h += '<div class="sec">' + L('Explicație pe larg (lexicon)', 'In-depth (lexicon)') + '</div><div class="wext" id="wext"><p class="hint">' + L('Se încarcă…', 'Loading…') + '</p></div>';
-  if (oc.words.length) h += T('<div class="sec">Cuvinte englezești folosite</div><div class="chips big">') + oc.words.slice(0, 14).map(([w, c]) => '<span class="chip ghost">' + esc(w) + ' <b>' + c + '</b></span>').join('') + '</div>';
-  h += T('<div class="sec">Unde mai apare</div>') + listItems(oc.gs.slice(0, 60), T('Nicio apariție.'), false);
-  if (oc.gs.length > 60) h += T('<div class="hint">Primele 60 din ') + oc.gs.length + '.</div>';
-  openSheet((heb ? T('Ebraică · ') : T('Greacă · ')) + wordName(code, e, fromG) + ' · ' + e[1], h, body => {
+  if (oc.words.length) h += L('<div class="sec">Cuvinte englezești folosite</div><div class="chips big">', '<div class="sec">English words used</div><div class="chips big">') + oc.words.slice(0, 14).map(([w, c]) => '<span class="chip ghost">' + esc(w) + ' <b>' + c + '</b></span>').join('') + '</div>';
+  h += L('<div class="sec">Unde mai apare</div>', '<div class="sec">Where else it appears</div>') + listItems(oc.gs.slice(0, 60), L('Nicio apariție.', 'No occurrences.'), false);
+  if (oc.gs.length > 60) h += L('<div class="hint">Primele 60 din ', '<div class="hint">First 60 of ') + oc.gs.length + '.</div>';
+  openSheet((heb ? L('Ebraică · ', 'Hebrew · ') : L('Greacă · ', 'Greek · ')) + wordName(code, e, fromG) + ' · ' + e[1], h, body => {
     body.querySelector('#wnt').onclick = () => stAddFromSheet({ type: 'w', code, g: fromG }); bindUrls(body); fillPersonMini(body); body.addEventListener('click', ev => { const pm = ev.target.closest('.pp-mini[data-p]'); if (pm) openPerson(+pm.dataset.p); });
     body.querySelectorAll('a[data-s]').forEach(a => a.onclick = () => openWord(a.dataset.s, true));
     loadExt(() => { const w = body.querySelector('#wext'); if (!w) return; w.innerHTML = extHtml(code); bindExt(w, code, 'sheet'); });
@@ -2021,19 +2120,19 @@ function openWord(code, push, fromG) {
 /* ---------- plans drawer (left) ---------- */
 function openPlans() {
   const l = S.lang === 'en' ? 'en' : 'ro';
-  let h = T('<div class="dhead"><h2>Planuri de citire</h2><button class="icon" id="dclose">') + I.close + T('</button></div><div class="dbody"><p class="hint" style="margin:0 0 12px">Bifează un plan: bara de jos și tabul <b>Plan</b> îți arată progresul lui. Fără plan bifat, bara arată progresul în toată Biblia.</p>');
+  let h = L('<div class="dhead"><h2>Planuri de citire</h2><button class="icon" id="dclose">', '<div class="dhead"><h2>Reading plans</h2><button class="icon" id="dclose">') + I.close + L('</button></div><div class="dbody"><p class="hint" style="margin:0 0 12px">Bifează un plan: bara de jos și tabul <b>Plan</b> îți arată progresul lui. Fără plan bifat, bara arată progresul în toată Biblia.</p>', '</button></div><div class="dbody"><p class="hint" style="margin:0 0 12px">Select a plan: the bottom bar and the <b>Plan</b> tab show its progress. With no plan selected, the bar shows progress through the whole Bible.</p>');
   PLANS.forEach(P => {
     const on = S.plan === P.id; const st = S.plans && S.plans[P.id]; const pp = st ? planProgress(P.id) : null;
     h += '<div class="pl ' + (on ? 'on' : '') + '"><button class="chk" data-on="' + P.id + '">' + (on ? '✓' : '') + '</button><div class="pt" data-open="' + P.id + '"><b>' + P.t + '</b><span>' + P.d + '</span>' +
-      (pp ? '<div class="tbar"><i style="width:' + pp.p + '%"></i></div><small>' + pp.daysDone + T(' din ') + pp.total + T(' zile · ') + fmtPct(pp.p) + '</small>' : '<small>' + P.days + T(' zile</small>')) + '</div></div>';
+      (pp ? '<div class="tbar"><i style="width:' + pp.p + '%"></i></div><small>' + pp.daysDone + L(' din ', ' of ') + pp.total + L(' zile · ', ' days · ') + fmtPct(pp.p) + '</small>' : '<small>' + P.days + L(' zile</small>', ' days</small>')) + '</div></div>';
   });
   h += '</div>';
   $('#drawer').innerHTML = h; $('#drawer').classList.remove('hidden'); $('#dscrim').classList.remove('hidden');
   $('#dclose').onclick = closePlans; $('#dscrim').onclick = closePlans;
   $('#drawer').querySelectorAll('[data-on]').forEach(b => b.onclick = () => {
     const id = b.dataset.on;
-    if (S.plan === id) { S.plan = null; toast(T('Plan debifat – bara arată progresul în Biblie')); if (mode === T('plan')) setMode('foryou'); }
-    else { S.plan = id; planState(id); toast(T('Plan activ: ') + PLANS.find(p => p.id === id).t); if (mode === T('plan')) setMode(T('plan')); }
+    if (S.plan === id) { S.plan = null; toast(L('Plan debifat – bara arată progresul în Biblie', 'Plan unselected – the bar shows Bible progress')); if (mode === T('plan')) setMode('foryou'); }
+    else { S.plan = id; planState(id); toast(L('Plan activ: ', 'Active plan: ') + PLANS.find(p => p.id === id).t); if (mode === T('plan')) setMode(T('plan')); }
     haptic(); persist(); updateStats(); openPlans();
   });
   $('#drawer').querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPlanDetail(b.dataset.open));
@@ -2042,18 +2141,18 @@ function closePlans() { $('#drawer').classList.add('hidden'); $('#dscrim').class
 function openPlanDetail(id) {
   const pd = planData(id), st = planState(id), l = S.lang === 'en' ? 'en' : 'ro'; const pp = planProgress(id);
   const cal = S.plans[id] ? planCalendarDay(id) : 1;
-  let h = '<div class="pcard">' + donut(pp.p, 112, T('din plan')) + '<div class="pside"><div class="big">' + pp.daysDone + '<small> / ' + pp.total + T(' zile</small></div><div class="hint" style="margin:0 0 8px">') + pd.P.d + '</div>' +
-    (S.plan === id ? T('<span class="tag on">✓ Plan activ</span>') : T('<button class="btn" id="act" style="margin:0">Bifează planul</button>')) + '</div></div>';
+  let h = '<div class="pcard">' + donut(pp.p, 112, L('din plan', 'of plan')) + '<div class="pside"><div class="big">' + pp.daysDone + '<small> / ' + pp.total + L(' zile</small></div><div class="hint" style="margin:0 0 8px">', ' days</small></div><div class="hint" style="margin:0 0 8px">') + pd.P.d + '</div>' +
+    (S.plan === id ? L('<span class="tag on">✓ Plan activ</span>', '<span class="tag on">✓ Active plan</span>') : L('<button class="btn" id="act" style="margin:0">Bifează planul</button>', '<button class="btn" id="act" style="margin:0">Select this plan</button>')) + '</div></div>';
   if (S.plans[id]) { const bh = planBehind(id); h += '<div class="pstat ' + (bh ? 'late' : 'ok') + '">' + (bh ? L('În urmă cu ', 'Behind by ') + bh + (bh === 1 ? L(' zi', ' day') : L(' zile', ' days')) : L('Ești la zi', 'You’re on track')) + '</div>'; }
-  h += T('<div class="hint">Început: ') + st.start.split('-').reverse().join('.') + T(' · azi ar fi ziua ') + Math.min(cal, pp.total) + (pp.next + 1 < cal ? ' · ai ' + (cal - pp.next - 1) + T(' zile de recuperat') : '') + '</div>';
+  h += L('<div class="hint">Început: ', '<div class="hint">Started: ') + st.start.split('-').reverse().join('.') + L(' · azi ar fi ziua ', ' · today would be day ') + Math.min(cal, pp.total) + (pp.next + 1 < cal ? ' · ai ' + (cal - pp.next - 1) + L(' zile de recuperat', ' days to catch up') : '') + '</div>';
   const pos = st.pos != null && st.pos > 0 && st.pos < pd.verses.length ? st.pos : null; let posDay = -1; if (pos != null) for (let d = 0; d < pd.days.length; d++) if (pd.dayStart[d] <= pos) posDay = d; else break;
   const posLbl = pos != null ? slabel(pd.verses[pos], l) : '';
-  h += '<button class="btn" id="cont">' + I.book + (pos != null ? L(' Continuă de unde ai rămas', ' Continue where you left off') + ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : T(' Continuă cu ziua ') + (pp.next + 1)) + '</button>';
-  h += pd.days.map((day, d) => { const x = dayStat(pd, st, d); const ds = S.plans[id] ? dayStatus(id, d) : (x.done ? 'done' : 'ahead'); return '<div class="pday ' + (x.done ? 'done' : '') + ' st-' + ds + (d === pp.next ? ' next' : '') + '"><button class="chk" data-d="' + d + '">' + (x.done ? '✓' : '') + '</button><button class="pdl" data-go="' + d + T('"><b>Ziua ') + (d + 1) + '</b><span>' + esc(dayLabel(day, l)) + (d === posDay ? ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : '') + '</span>' + (!x.done && x.read ? '<div class="tbar"><i style="width:' + pct(x.read, x.tot) + '%"></i></div>' : '') + '</button></div>'; }).join('');
-  h += T('<button class="btn ghost" id="restart" style="margin-top:16px">Reia planul de la zero</button>');
+  h += '<button class="btn" id="cont">' + I.book + (pos != null ? L(' Continuă de unde ai rămas', ' Continue where you left off') + ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : L(' Continuă cu ziua ', ' Continue with day ') + (pp.next + 1)) + '</button>';
+  h += pd.days.map((day, d) => { const x = dayStat(pd, st, d); const ds = S.plans[id] ? dayStatus(id, d) : (x.done ? 'done' : 'ahead'); return '<div class="pday ' + (x.done ? 'done' : '') + ' st-' + ds + (d === pp.next ? ' next' : '') + '"><button class="chk" data-d="' + d + '">' + (x.done ? '✓' : '') + '</button><button class="pdl" data-go="' + d + L('"><b>Ziua ', '"><b>Day ') + (d + 1) + '</b><span>' + esc(dayLabel(day, l)) + (d === posDay ? ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : '') + '</span>' + (!x.done && x.read ? '<div class="tbar"><i style="width:' + pct(x.read, x.tot) + '%"></i></div>' : '') + '</button></div>'; }).join('');
+  h += L('<button class="btn ghost" id="restart" style="margin-top:16px">Reia planul de la zero</button>', '<button class="btn ghost" id="restart" style="margin-top:16px">Restart the plan</button>');
   openSheet(pd.P.t, h, body => {
     const goDay = d => { closeSheet(); closePlans(); if (S.plan !== id) { S.plan = id; persist(); } setMode(T('plan'), d === posDay && pos != null ? pos : pd.dayStart[d]); };
-    const a = body.querySelector('#act'); a && (a.onclick = () => { S.plan = id; persist(); updateStats(); openPlans(); openPlanDetail(id); toast(T('Plan activ')); });
+    const a = body.querySelector('#act'); a && (a.onclick = () => { S.plan = id; persist(); updateStats(); openPlans(); openPlanDetail(id); toast(L('Plan activ', 'Active plan')); });
     body.querySelector('#cont').onclick = () => { closeSheet(); closePlans(); S.plan = id; persist(); setMode(T('plan')); };
     body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goDay(+b.dataset.go));
     body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
@@ -2069,15 +2168,15 @@ function openPlanDetail(id) {
 S.gate = Object.assign({ on: false, n: 5, min: 10, apps: ['tt', 'yt', 'igr'], free: 5, freeReset: 60 }, S.gate || {});
 if (!S.gate.v2) { const m = { tt: 'ttf', ig: 'igf', igr: 'igf', fb: 'fbf' }; S.gate.apps = [...new Set(S.gate.apps.map(k => m[k] || k))]; S.gate.v2 = 1; }
 const GATE_GROUPS = [
-  ['tt', 'TikTok', [['', T('Oprit')], ['ttf', T('Feed')], ['tt', T('Toată')]]],
-  ['ig', 'Instagram', [['', T('Oprit')], ['igr', T('Reels')], ['igf', T('Feed')], ['ig', T('Toată')]]],
-  ['yt', 'YouTube', [['', T('Oprit')], ['yt', T('Shorts')]]],
-  ['fb', 'Facebook', [['', T('Oprit')], ['fbf', T('Feed')], ['fb', T('Toată')]]]
+  ['tt', 'TikTok', [['', L('Oprit', 'Off')], ['ttf', T('Feed')], ['tt', L('Toată', 'Whole app')]]],
+  ['ig', 'Instagram', [['', L('Oprit', 'Off')], ['igr', T('Reels')], ['igf', T('Feed')], ['ig', L('Toată', 'Whole app')]]],
+  ['yt', 'YouTube', [['', L('Oprit', 'Off')], ['yt', T('Shorts')]]],
+  ['fb', 'Facebook', [['', L('Oprit', 'Off')], ['fbf', T('Feed')], ['fb', L('Toată', 'Whole app')]]]
 ];
-const MODE_DESC = { '': T('Neverificat'), ttf: T('Scroll blocat · mesajele libere'), tt: T('Toată aplicația blocată'), igr: T('Doar Reels blocat'), igf: T('Feed, Reels, Explore blocate · mesajele libere'), ig: T('Toată aplicația blocată'), yt: T('Doar Shorts blocat'), fbf: T('Scroll în feed blocat'), fb: T('Toată aplicația blocată') };
+const MODE_DESC = { '': L('Neverificat', 'Not watched'), ttf: L('Scroll blocat · mesajele libere', 'Scrolling blocked · messages open'), tt: L('Toată aplicația blocată', 'Whole app blocked'), igr: L('Doar Reels blocat', 'Only Reels blocked'), igf: L('Feed, Reels, Explore blocate · mesajele libere', 'Feed, Reels, Explore blocked · messages open'), ig: L('Toată aplicația blocată', 'Whole app blocked'), yt: L('Doar Shorts blocat', 'Only Shorts blocked'), fbf: L('Scroll în feed blocat', 'Feed scrolling blocked'), fb: L('Toată aplicația blocată', 'Whole app blocked') };
 const groupMode = gr => (GATE_GROUPS.find(x => x[0] === gr)[2].map(o => o[0]).find(k => k && S.gate.apps.includes(k))) || '';
 function setGroupMode(gr, k) { const ks = GATE_GROUPS.find(x => x[0] === gr)[2].map(o => o[0]); S.gate.apps = S.gate.apps.filter(a => !ks.includes(a)); if (k) S.gate.apps.push(k); persist(); syncGate(); }
-const GATE_APPS = [['tt', 'TikTok'], ['yt', T('YouTube – doar Shorts')], ['igr', T('Instagram – doar Reels')], ['ig', T('Instagram – toată aplicația')], ['fb', 'Facebook']];
+const GATE_APPS = [['tt', 'TikTok'], ['yt', L('YouTube – doar Shorts', 'YouTube – Shorts only')], ['igr', L('Instagram – doar Reels', 'Instagram – Reels only')], ['ig', L('Instagram – toată aplicația', 'Instagram – whole app')], ['fb', 'Facebook']];
 function syncGate() { try { A && A.setGate && A.setGate(!!S.gate.on, S.gate.apps.join(','), S.gate.n, S.gate.min); A && A.setFree && A.setFree(S.gate.free, S.gate.freeReset); } catch (e) {} }
 let GT = null, gateTimer = 0;
 window.startGate = function (pkg, name) {
@@ -2090,14 +2189,14 @@ function renderGate() {
   if (!GT || (GT.hidden && !GT.done)) { el.className = 'hidden'; return; }
   if (GT.done) {
     el.className = 'done';
-    el.innerHTML = '<span class="gt1">✓ ' + esc(GT.name) + T(' deblocat ') + S.gate.min + T(' min</span><button class="gbtn" id="gOpen">Deschide</button><button class="gx" id="gStay">✕</button>');
+    el.innerHTML = '<span class="gt1">✓ ' + esc(GT.name) + L(' deblocat ', ' unlocked ') + S.gate.min + L(' min</span><button class="gbtn" id="gOpen">Deschide</button><button class="gx" id="gStay">✕</button>', ' min</span><button class="gbtn" id="gOpen">Open</button><button class="gx" id="gStay">✕</button>');
     $('#gOpen').onclick = () => { const p = GT.pkg; GT = null; renderGate(); A && A.openApp(p); };
     $('#gStay').onclick = () => { GT = null; renderGate(); };
     return;
   }
   el.className = '';
   el.innerHTML = '<span class="gt1">🔒 ' + esc(GT.name) + '</span><span class="gbar"><i style="width:' + (GT.count / GT.need * 100) + '%"></i></span><span class="gt2">' + GT.count + '/' + GT.need + '</span><button class="gx" id="gHome" aria-label="Ascunde">✕</button>';
-  $('#gHome').onclick = () => { GT.hidden = true; renderGate(); toast(T('Bara e ascunsă – versetele se numără în continuare')); };
+  $('#gHome').onclick = () => { GT.hidden = true; renderGate(); toast(L('Bara e ascunsă – versetele se numără în continuare', 'Bar hidden – verses are still being counted')); };
 }
 function gateTick() {
   clearTimeout(gateTimer);
@@ -2113,19 +2212,19 @@ function gateTick() {
 }
 function gateSettingsHtml() {
   const on = !!S.gate.on; const svc = A && A.gateServiceOn ? A.gateServiceOn() : false;
-  let h = T('<div class="sec">Pauză de la scroll</div>');
-  h += T('<div class="row"><span>Citește înainte de scurtmetraje<br><small class="muted">Te oprește la TikTok, Shorts, Reels</small></span><button class="sw ') + (on ? 'on' : '') + '" id="gon"></button></div>';
-  if (on && !svc) h += T('<div class="warn"><b>Mai e un pas:</b> pornește serviciul „Scroll Biblia – pauză de la scroll” din Accesibilitate.<br><br>Dacă butonul e gri („Setare restricționată”): Info aplicație → meniul ⋮ (sus-dreapta) → „Permite setările restricționate”, apoi revino aici.<div style="margin-top:10px"><button class="btn" id="ga11y" style="margin:0 8px 0 0">Accesibilitate</button><button class="btn ghost" id="ginfo" style="margin:0">Info aplicație</button></div></div>');
-  if (on && svc) h += T('<div class="ok">✓ Serviciul este activ</div>');
-  h += T('<div class="row"><span>Versete de citit</span><div class="stepper"><button id="gm">−</button><b>') + S.gate.n + '</b><button id="gp">+</button></div></div>';
-  h += T('<div class="row"><span>Deblochează pentru</span><div class="seg">') + [5, 10, 15, 30].map(m => '<button data-gmin="' + m + '" class="' + (S.gate.min === m ? 'on' : '') + '">' + m + 'm</button>').join('') + '</div></div>';
-  h += T('<div class="hint" style="margin-top:12px">Aplicații verificate:</div>') + GATE_APPS.map(([k, t]) => '<button class="arow" data-gapp="' + k + '"><span class="chk ' + (S.gate.apps.includes(k) ? 'onc' : '') + '">' + (S.gate.apps.includes(k) ? '✓' : '') + '</span>' + t + '</button>').join('');
-  h += T('<p class="hint">Contează doar versetele la care stai minimum 3 secunde. Detectarea „doar Shorts / doar Reels” depinde de versiunea aplicației YouTube/Instagram; dacă nu prinde, alege varianta „toată aplicația”.</p>');
+  let h = L('<div class="sec">Pauză de la scroll</div>', '<div class="sec">Scroll break</div>');
+  h += L('<div class="row"><span>Citește înainte de scurtmetraje<br><small class="muted">Te oprește la TikTok, Shorts, Reels</small></span><button class="sw ', '<div class="row"><span>Read before short videos<br><small class="muted">Stops you at TikTok, Shorts, Reels</small></span><button class="sw ') + (on ? 'on' : '') + '" id="gon"></button></div>';
+  if (on && !svc) h += L('<div class="warn"><b>Mai e un pas:</b> pornește serviciul „Scroll Biblia – pauză de la scroll” din Accesibilitate.<br><br>Dacă butonul e gri („Setare restricționată”): Info aplicație → meniul ⋮ (sus-dreapta) → „Permite setările restricționate”, apoi revino aici.<div style="margin-top:10px"><button class="btn" id="ga11y" style="margin:0 8px 0 0">Accesibilitate</button><button class="btn ghost" id="ginfo" style="margin:0">Info aplicație</button></div></div>', '<div class="warn"><b>One more step:</b> turn on the “Scroll Biblia – pauză de la scroll” service in Accessibility.<br><br>If the switch is grey (“Restricted setting”): App info → ⋮ menu (top right) → “Allow restricted settings”, then come back here.<div style="margin-top:10px"><button class="btn" id="ga11y" style="margin:0 8px 0 0">Accessibility</button><button class="btn ghost" id="ginfo" style="margin:0">App info</button></div></div>');
+  if (on && svc) h += L('<div class="ok">✓ Serviciul este activ</div>', '<div class="ok">✓ Service is on</div>');
+  h += L('<div class="row"><span>Versete de citit</span><div class="stepper"><button id="gm">−</button><b>', '<div class="row"><span>Verses to read</span><div class="stepper"><button id="gm">−</button><b>') + S.gate.n + '</b><button id="gp">+</button></div></div>';
+  h += L('<div class="row"><span>Deblochează pentru</span><div class="seg">', '<div class="row"><span>Unlock for</span><div class="seg">') + [5, 10, 15, 30].map(m => '<button data-gmin="' + m + '" class="' + (S.gate.min === m ? 'on' : '') + '">' + m + 'm</button>').join('') + '</div></div>';
+  h += L('<div class="hint" style="margin-top:12px">Aplicații verificate:</div>', '<div class="hint" style="margin-top:12px">Watched apps:</div>') + GATE_APPS.map(([k, t]) => '<button class="arow" data-gapp="' + k + '"><span class="chk ' + (S.gate.apps.includes(k) ? 'onc' : '') + '">' + (S.gate.apps.includes(k) ? '✓' : '') + '</span>' + t + '</button>').join('');
+  h += L('<p class="hint">Contează doar versetele la care stai minimum 3 secunde. Detectarea „doar Shorts / doar Reels” depinde de versiunea aplicației YouTube/Instagram; dacă nu prinde, alege varianta „toată aplicația”.</p>', '<p class="hint">Only verses you stay on for at least 3 seconds count. Detecting “Shorts only / Reels only” depends on the YouTube/Instagram version; if it misses, choose “whole app”.</p>');
   return h;
 }
 function mountGateSettings(body) {
   const re = () => { const y = body.scrollTop; sheetStack.pop(); openSettings(); $('#sheetBody').scrollTop = y; };
-  body.querySelector('#gon').onclick = () => { S.gate.on = !S.gate.on; persist(); syncGate(); updateBlockBtn(); re(); if (S.gate.on && !(A && A.gateServiceOn && A.gateServiceOn())) toast(T('Pornește serviciul din Accesibilitate')); };
+  body.querySelector('#gon').onclick = () => { S.gate.on = !S.gate.on; persist(); syncGate(); updateBlockBtn(); re(); if (S.gate.on && !(A && A.gateServiceOn && A.gateServiceOn())) toast(L('Pornește serviciul din Accesibilitate', 'Turn on the service in Accessibility')); };
   const a = body.querySelector('#ga11y'); a && (a.onclick = () => requestA11y());
   const b = body.querySelector('#ginfo'); b && (b.onclick = () => A && A.openAppInfo());
   body.querySelector('#gm').onclick = () => { S.gate.n = Math.max(1, S.gate.n - 1); persist(); syncGate(); re(); };
@@ -2133,7 +2232,7 @@ function mountGateSettings(body) {
   body.querySelectorAll('[data-gmin]').forEach(x => x.onclick = () => { S.gate.min = +x.dataset.gmin; persist(); syncGate(); re(); });
   body.querySelectorAll('[data-gapp]').forEach(x => x.onclick = () => { const k = x.dataset.gapp; const i = S.gate.apps.indexOf(k); if (i >= 0) S.gate.apps.splice(i, 1); else S.gate.apps.push(k); persist(); syncGate(); re(); });
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateBlockBtn(); if (sheetStack.length && sheetStack[sheetStack.length - 1].title === T('Blocare') && sheetOpen()) { sheetStack.pop(); openBlock(); } } if (!document.hidden && !$('#sheet').classList.contains('hidden') && sheetStack.length && sheetStack[sheetStack.length - 1].title === T('Setări')) { sheetStack.pop(); openSettings(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateBlockBtn(); if (sheetStack.length && sheetStack[sheetStack.length - 1].title === L('Blocare', 'Blocking') && sheetOpen()) { sheetStack.pop(); openBlock(); } } if (!document.hidden && !$('#sheet').classList.contains('hidden') && sheetStack.length && sheetStack[sheetStack.length - 1].title === L('Setări', 'Settings')) { sheetStack.pop(); openSettings(); } });
 
 /* ---------- quick block button ---------- */
 function hardUntil() { try { return A && A.hardUntil ? +A.hardUntil() : (S.gate.hard || 0); } catch (e) { return S.gate.hard || 0; } }
@@ -2143,10 +2242,10 @@ function updateBlockBtn() {
   const b = $('#btnBlock'); if (!b) return;
   const hard = hardUntil() > Date.now();
   b.classList.toggle('on', !!S.gate.on || hard); b.classList.toggle('hard', hard);
-  b.querySelector('span').textContent = hard ? T('până ') + hhmm(hardUntil()) : S.gate.on ? T('Activă') : T('Blocare');
+  b.querySelector('span').textContent = hard ? L('până ', 'until ') + hhmm(hardUntil()) : S.gate.on ? L('Activă', 'Active') : L('Blocare', 'Blocking');
 }
 function openNumber(title, unit, val, min, max, cb) {
-  const h = '<div class="numbox"><button class="nb" id="nm">−</button><input id="nv" type="number" inputmode="numeric" min="' + min + '" max="' + max + '" value="' + val + '"><button class="nb" id="np">+</button></div><div class="hint" style="text-align:center">' + unit + T(' · între ') + min + T(' și ') + max + '</div><div class="grid hb" style="margin-top:14px">' + [5, 15, 20, 45, 90, 120].filter(x => x >= min && x <= max).map(x => '<button data-q="' + x + '">' + x + '</button>').join('') + T('</div><button class="btn" id="nok" style="width:100%;justify-content:center;margin-top:18px">Salvează</button>');
+  const h = '<div class="numbox"><button class="nb" id="nm">−</button><input id="nv" type="number" inputmode="numeric" min="' + min + '" max="' + max + '" value="' + val + '"><button class="nb" id="np">+</button></div><div class="hint" style="text-align:center">' + unit + L(' · între ', ' · between ') + min + L(' și ', ' and ') + max + '</div><div class="grid hb" style="margin-top:14px">' + [5, 15, 20, 45, 90, 120].filter(x => x >= min && x <= max).map(x => '<button data-q="' + x + '">' + x + '</button>').join('') + L('</div><button class="btn" id="nok" style="width:100%;justify-content:center;margin-top:18px">Salvează</button>', '</div><button class="btn" id="nok" style="width:100%;justify-content:center;margin-top:18px">Save</button>');
   openSheet(title, h, body => {
     const inp = body.querySelector('#nv'); const clamp = v => Math.max(min, Math.min(max, Math.round(+v || min)));
     const step = Math.max(1, Math.round((max - min) / 60));
@@ -2158,66 +2257,66 @@ function openNumber(title, unit, val, min, max, cb) {
 }
 function openTimePick(cb) {
   const d = new Date(Date.now() + 2 * 3600e3);
-  const h = T('<p class="hint" style="margin-top:0">Aplicațiile alese rămân blocate până la ora asta, fără deblocare prin citit.</p><input id="tv" class="search" type="time" value="') + pad(d.getHours()) + ':' + pad(d.getMinutes()) + T('" style="font-size:28px;text-align:center"><button class="btn" id="tok" style="width:100%;justify-content:center;margin-top:18px">Blochează până atunci</button>');
-  openSheet(T('Blochează până la ora…'), h, body => {
+  const h = L('<p class="hint" style="margin-top:0">Aplicațiile alese rămân blocate până la ora asta, fără deblocare prin citit.</p><input id="tv" class="search" type="time" value="', '<p class="hint" style="margin-top:0">The chosen apps stay blocked until this time, with no unlocking by reading.</p><input id="tv" class="search" type="time" value="') + pad(d.getHours()) + ':' + pad(d.getMinutes()) + L('" style="font-size:28px;text-align:center"><button class="btn" id="tok" style="width:100%;justify-content:center;margin-top:18px">Blochează până atunci</button>', '" style="font-size:28px;text-align:center"><button class="btn" id="tok" style="width:100%;justify-content:center;margin-top:18px">Block until then</button>');
+  openSheet(L('Blochează până la ora…', 'Block until time…'), h, body => {
     body.querySelector('#tok').onclick = () => { const [H, M] = (body.querySelector('#tv').value || '23:59').split(':').map(Number); const t = new Date(); t.setHours(H, M, 0, 0); if (t.getTime() <= Date.now()) t.setDate(t.getDate() + 1); sheetStack.pop(); cb(t.getTime()); };
   }, true);
 }
 function blockStats() { try { return A && A.blockStats ? JSON.parse(A.blockStats()) : { today: 0, total: 0 }; } catch (e) { return { today: 0, total: 0 }; } }
 const APPICON = { fb2: 0, tt: ['♪', '#111', '#25f4ee'], yt: ['▶', '#ff0033', '#fff'], igr: ['◎', 'linear-gradient(45deg,#f9a31f,#e1306c,#833ab4)', '#fff'], ig: ['◎', 'linear-gradient(45deg,#f9a31f,#e1306c,#833ab4)', '#fff'], fb: ['f', '#1877f2', '#fff'] };
-const customBtn = (k, v, presets, u) => '<button data-cust="' + k + '" class="' + (presets.includes(v) ? '' : 'on') + '">' + (presets.includes(v) ? T('✎ Altă') : '✎ ' + v + u) + '</button>';
+const customBtn = (k, v, presets, u) => '<button data-cust="' + k + '" class="' + (presets.includes(v) ? '' : 'on') + '">' + (presets.includes(v) ? L('✎ Altă', '✎ Other') : '✎ ' + v + u) + '</button>';
 const tile = (svg, bg) => '<span class="tile" style="background:' + bg + '">' + svg + '</span>';
 function openBlock() {
   const svc = A && A.gateServiceOn ? A.gateServiceOn() : !A ? true : false; const hu = hardUntil(); const hard = hu > Date.now();
   const st = blockStats(); S.gate.unl = S.gate.unl || {}; const unlT = S.gate.unl[today()] || 0;
   let h = '';
   // status header
-  h += '<div class="bhead ' + (hard ? 'hard' : S.gate.on ? 'on' : '') + '"><div class="bh-ic">' + (hard ? I.lock : I.shield) + '</div><div><b>' + (hard ? T('Blocare totală până la ') + hhmm(hu) : S.gate.on ? T('Protecție activă') : T('Protecție oprită')) + '</b><small>' + (svc ? (hard || S.gate.on ? T('Aplicațiile alese sunt verificate') : T('Pornește pauza ca să te ajute')) : T('⚠ Serviciul de accesibilitate nu e pornit')) + '</small></div></div>';
-  h += '<div class="menu-stats"><div class="stat"><b>' + st.today + T('</b><span>opriri azi</span></div><div class="stat"><b>') + unlT + T('</b><span>deblocări azi</span></div><div class="stat"><b>') + st.total + T('</b><span>opriri total</span></div></div>');
+  h += '<div class="bhead ' + (hard ? 'hard' : S.gate.on ? 'on' : '') + '"><div class="bh-ic">' + (hard ? I.lock : I.shield) + '</div><div><b>' + (hard ? L('Blocare totală până la ', 'Full block until ') + hhmm(hu) : S.gate.on ? L('Protecție activă', 'Protection on') : L('Protecție oprită', 'Protection off')) + '</b><small>' + (svc ? (hard || S.gate.on ? L('Aplicațiile alese sunt verificate', 'The chosen apps are being watched') : L('Pornește pauza ca să te ajute', 'Turn on the break so it can help you')) : L('⚠ Serviciul de accesibilitate nu e pornit', '⚠ The accessibility service is off')) + '</small></div></div>';
+  h += '<div class="menu-stats"><div class="stat"><b>' + st.today + L('</b><span>opriri azi</span></div><div class="stat"><b>', '</b><span>stops today</span></div><div class="stat"><b>') + unlT + L('</b><span>deblocări azi</span></div><div class="stat"><b>', '</b><span>unlocks today</span></div><div class="stat"><b>') + st.total + L('</b><span>opriri total</span></div></div>', '</b><span>stops total</span></div></div>');
   // main toggle
-  h += T('<div class="sec">Protecție</div>');
-  h += '<button class="brow" id="bt1">' + tile(I.shield, '#3b3560') + T('<span class="bt"><b>Pauză de la scroll</b><small>Citești versete ca să deblochezi</small></span><span class="sw ') + (S.gate.on ? 'on' : '') + '"></span></button>';
-  h += '<button class="brow" id="bhard">' + tile(I.lock, '#5a2b2b') + T('<span class="bt"><b>Blocare totală</b><small>') + (hard ? T('Activă până la ') + hhmm(hu) : T('Fără deblocare, pe o perioadă')) + '</small></span><span class="chev">›</span></button>';
-  h += '<div id="hardopts" class="' + (hard ? '' : 'hidden') + '">' + (hard ? T('<div class="hardbox">🔒 Blocat până la <b>') + hhmm(hu) + T('</b><br><button class="btn ghost" id="hoff" style="margin:10px 0 0">Oprește blocarea (apasă de 2 ori)</button></div>') :
-    '<div class="grid hb">' + [[30, T('⏱ 30 min')], [60, T('⏱ 1 oră')], [180, T('⏱ 3 ore')], ['n', T('🌙 Până la 22:00')], ['m', T('🌅 Până la 7:00')], ['d', T('📅 Toată ziua')], ['c', T('🕐 Până la ora…')], ['x', T('✎ Alt număr de minute')]].map(([v, t]) => '<button data-h="' + v + '">' + t + '</button>').join('') + '</div>') + '</div>';
+  h += L('<div class="sec">Protecție</div>', '<div class="sec">Protection</div>');
+  h += '<button class="brow" id="bt1">' + tile(I.shield, '#3b3560') + L('<span class="bt"><b>Pauză de la scroll</b><small>Citești versete ca să deblochezi</small></span><span class="sw ', '<span class="bt"><b>Scroll break</b><small>Read verses to unlock</small></span><span class="sw ') + (S.gate.on ? 'on' : '') + '"></span></button>';
+  h += '<button class="brow" id="bhard">' + tile(I.lock, '#5a2b2b') + L('<span class="bt"><b>Blocare totală</b><small>', '<span class="bt"><b>Full block</b><small>') + (hard ? L('Activă până la ', 'Active until ') + hhmm(hu) : L('Fără deblocare, pe o perioadă', 'No unlocking, for a set time')) + '</small></span><span class="chev">›</span></button>';
+  h += '<div id="hardopts" class="' + (hard ? '' : 'hidden') + '">' + (hard ? L('<div class="hardbox">🔒 Blocat până la <b>', '<div class="hardbox">🔒 Blocked until <b>') + hhmm(hu) + L('</b><br><button class="btn ghost" id="hoff" style="margin:10px 0 0">Oprește blocarea (apasă de 2 ori)</button></div>', '</b><br><button class="btn ghost" id="hoff" style="margin:10px 0 0">Stop blocking (tap twice)</button></div>') :
+    '<div class="grid hb">' + [[30, T('⏱ 30 min')], [60, L('⏱ 1 oră', '⏱ 1 hour')], [180, L('⏱ 3 ore', '⏱ 3 hours')], ['n', L('🌙 Până la 22:00', '🌙 Until 22:00')], ['m', L('🌅 Până la 7:00', '🌅 Until 7:00')], ['d', L('📅 Toată ziua', '📅 All day')], ['c', L('🕐 Până la ora…', '🕐 Until time…')], ['x', L('✎ Alt număr de minute', '✎ Other number of minutes')]].map(([v, t]) => '<button data-h="' + v + '">' + t + '</button>').join('') + '</div>') + '</div>';
   // apps
-  h += T('<div class="sec">Aplicații verificate</div>');
+  h += L('<div class="sec">Aplicații verificate</div>', '<div class="sec">Watched apps</div>');
   h += GATE_GROUPS.map(([gr, name, opts]) => { const ic = APPICON[gr]; const md = groupMode(gr); return '<div class="brow"><span class="tile app" style="background:' + ic[1] + ';color:' + ic[2] + '">' + ic[0] + '</span><span class="bt"><b>' + name + '</b><small>' + MODE_DESC[md] + '</small></span></div><div class="seg wide">' + opts.map(([k, t]) => '<button data-gmode="' + gr + ':' + k + '" class="' + (md === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div>'; }).join('');
-  h += T('<p class="hint">💬 <b>Feed</b> = nu poți da scroll prin postări, Reels sau Explore, dar intri liber la mesaje. Pe ecranul de pauză ai și butonul „Mergi la mesaje”.</p>');
+  h += L('<p class="hint">💬 <b>Feed</b> = nu poți da scroll prin postări, Reels sau Explore, dar intri liber la mesaje. Pe ecranul de pauză ai și butonul „Mergi la mesaje”.</p>', '<p class="hint">💬 <b>Feed</b> = you can\'t scroll through posts, Reels or Explore, but messages stay open. The pause screen also has a “Go to messages” button.</p>');
   // rules
   const fu = (() => { try { return A && A.freeUntil ? +A.freeUntil() : 0; } catch (e) { return 0; } })();
-  h += T('<div class="sec">Timp liber înainte de blocare</div>');
-  h += '<div class="brow">' + tile(I.timer, '#4a3a20') + T('<span class="bt"><b>Minute libere</b><small>') + (S.gate.free ? T('Primești ') + S.gate.free + T(' min, apoi se blochează') : T('Fără timp liber – se blochează imediat')) + (fu > Date.now() ? T(' · acum mai ai până la ') + hhmm(fu) : '') + '</small></span></div><div class="seg wide">' + [0, 5, 10, 15, 30].map(m => '<button data-free="' + m + '" class="' + (S.gate.free === m ? 'on' : '') + '">' + (m ? m + T(' min') : T('Deloc')) + '</button>').join('') + customBtn('free', S.gate.free, [0, 5, 10, 15, 30], T(' min')) + '</div>';
-  h += '<div class="brow">' + tile(I.shuffle, '#3a3560') + T('<span class="bt"><b>Timpul liber revine după</b><small>Cât trebuie să treacă până primești iar minutele libere</small></span></div><div class="seg wide">') + [[30, '30 min'], [60, T('1 oră')], [180, T('3 ore')], [1440, T('O dată/zi')]].map(([m, t]) => '<button data-fr="' + m + '" class="' + (S.gate.freeReset === m ? 'on' : '') + '">' + t + '</button>').join('') + customBtn('fr', S.gate.freeReset, [30, 60, 180, 1440], T(' min')) + '</div>';
-  h += T('<div class="sec">Reguli de deblocare</div>');
-  h += '<div class="brow">' + tile(I.book, '#2f4a3a') + T('<span class="bt"><b>Versete de citit</b><small>Minim 3 secunde pe fiecare</small></span><div class="stepper"><button id="gm">−</button><b>') + S.gate.n + '</b><button id="gp">+</button></div></div>';
-  h += '<div class="brow">' + tile(I.unlock, '#2b4560') + T('<span class="bt"><b>Deblocare pentru</b><small>După ce ai citit</small></span></div><div class="seg wide">') + [5, 10, 15, 30, 60].map(m => '<button data-gmin="' + m + '" class="' + (S.gate.min === m ? 'on' : '') + '">' + m + T(' min</button>')).join('') + customBtn('gmin', S.gate.min, [5, 10, 15, 30, 60], T(' min')) + '</div>';
+  h += L('<div class="sec">Timp liber înainte de blocare</div>', '<div class="sec">Free time before blocking</div>');
+  h += '<div class="brow">' + tile(I.timer, '#4a3a20') + L('<span class="bt"><b>Minute libere</b><small>', '<span class="bt"><b>Free minutes</b><small>') + (S.gate.free ? L('Primești ', 'You get ') + S.gate.free + L(' min, apoi se blochează', ' min, then it blocks') : L('Fără timp liber – se blochează imediat', 'No free time – blocks immediately')) + (fu > Date.now() ? L(' · acum mai ai până la ', ' · you now have until ') + hhmm(fu) : '') + '</small></span></div><div class="seg wide">' + [0, 5, 10, 15, 30].map(m => '<button data-free="' + m + '" class="' + (S.gate.free === m ? 'on' : '') + '">' + (m ? m + T(' min') : L('Deloc', 'None')) + '</button>').join('') + customBtn('free', S.gate.free, [0, 5, 10, 15, 30], T(' min')) + '</div>';
+  h += '<div class="brow">' + tile(I.shuffle, '#3a3560') + L('<span class="bt"><b>Timpul liber revine după</b><small>Cât trebuie să treacă până primești iar minutele libere</small></span></div><div class="seg wide">', '<span class="bt"><b>Free time comes back after</b><small>How long until you get free minutes again</small></span></div><div class="seg wide">') + [[30, '30 min'], [60, L('1 oră', '1 hour')], [180, L('3 ore', '3 hours')], [1440, L('O dată/zi', 'Once a day')]].map(([m, t]) => '<button data-fr="' + m + '" class="' + (S.gate.freeReset === m ? 'on' : '') + '">' + t + '</button>').join('') + customBtn('fr', S.gate.freeReset, [30, 60, 180, 1440], T(' min')) + '</div>';
+  h += L('<div class="sec">Reguli de deblocare</div>', '<div class="sec">Unlock rules</div>');
+  h += '<div class="brow">' + tile(I.book, '#2f4a3a') + L('<span class="bt"><b>Versete de citit</b><small>Minim 3 secunde pe fiecare</small></span><div class="stepper"><button id="gm">−</button><b>', '<span class="bt"><b>Verses to read</b><small>At least 3 seconds each</small></span><div class="stepper"><button id="gm">−</button><b>') + S.gate.n + '</b><button id="gp">+</button></div></div>';
+  h += '<div class="brow">' + tile(I.unlock, '#2b4560') + L('<span class="bt"><b>Deblocare pentru</b><small>După ce ai citit</small></span></div><div class="seg wide">', '<span class="bt"><b>Unlock for</b><small>After you\'ve read</small></span></div><div class="seg wide">') + [5, 10, 15, 30, 60].map(m => '<button data-gmin="' + m + '" class="' + (S.gate.min === m ? 'on' : '') + '">' + m + T(' min</button>')).join('') + customBtn('gmin', S.gate.min, [5, 10, 15, 30, 60], T(' min')) + '</div>';
   // service
-  h += T('<div class="sec">Permisiuni</div>');
-  h += '<button class="brow" id="ga11y">' + tile(I.access, svc ? '#2f4a3a' : '#5a3a20') + T('<span class="bt"><b>Serviciu de accesibilitate</b><small>') + (svc ? T('✓ Pornit') : T('Oprit – atinge ca să-l pornești')) + '</small></span><span class="chev">›</span></button>';
-  h += '<button class="brow" id="ginfo">' + tile(I.alert, '#4a4458') + T('<span class="bt"><b>Setări restricționate</b><small>Info aplicație → ⋮ → Permite setările restricționate</small></span><span class="chev">›</span></button>');
-  h += '<button class="brow" id="bpriv">' + tile(I.shield, '#2f4a3a') + T('<span class="bt"><b>Ce vede blocarea și ce nu</b><small>Confidențialitate și pași de instalare sigură</small></span><span class="chev">›</span></button>');
-  h += T('<p class="hint">„Doar Shorts / doar Reels” depinde de versiunea YouTube/Instagram. Dacă nu prinde, alege Instagram – toată aplicația.</p>');
-  openSheet(T('Blocare'), h, body => {
+  h += L('<div class="sec">Permisiuni</div>', '<div class="sec">Permissions</div>');
+  h += '<button class="brow" id="ga11y">' + tile(I.access, svc ? '#2f4a3a' : '#5a3a20') + L('<span class="bt"><b>Serviciu de accesibilitate</b><small>', '<span class="bt"><b>Accessibility service</b><small>') + (svc ? L('✓ Pornit', '✓ On') : L('Oprit – atinge ca să-l pornești', 'Off – tap to turn it on')) + '</small></span><span class="chev">›</span></button>';
+  h += '<button class="brow" id="ginfo">' + tile(I.alert, '#4a4458') + L('<span class="bt"><b>Setări restricționate</b><small>Info aplicație → ⋮ → Permite setările restricționate</small></span><span class="chev">›</span></button>', '<span class="bt"><b>Restricted settings</b><small>App info → ⋮ → Allow restricted settings</small></span><span class="chev">›</span></button>');
+  h += '<button class="brow" id="bpriv">' + tile(I.shield, '#2f4a3a') + L('<span class="bt"><b>Ce vede blocarea și ce nu</b><small>Confidențialitate și pași de instalare sigură</small></span><span class="chev">›</span></button>', '<span class="bt"><b>What blocking sees and what it doesn\'t</b><small>Privacy and safe install steps</small></span><span class="chev">›</span></button>');
+  h += L('<p class="hint">„Doar Shorts / doar Reels” depinde de versiunea YouTube/Instagram. Dacă nu prinde, alege Instagram – toată aplicația.</p>', '<p class="hint">“Shorts only / Reels only” depends on the YouTube/Instagram version. If it misses, choose Instagram – whole app.</p>');
+  openSheet(L('Blocare', 'Blocking'), h, body => {
     const re = () => { const y = body.scrollTop; sheetStack.pop(); openBlock(); $('#sheetBody').scrollTop = y; };
-    body.querySelector('#bt1').onclick = () => { S.gate.on = !S.gate.on; persist(); syncGate(); updateBlockBtn(); haptic(); toast(S.gate.on ? T('Pauza de la scroll e activă') : T('Pauza de la scroll e oprită')); re(); if (S.gate.on && A && A.gateServiceOn && !A.gateServiceOn()) requestA11y(); };
+    body.querySelector('#bt1').onclick = () => { S.gate.on = !S.gate.on; persist(); syncGate(); updateBlockBtn(); haptic(); toast(S.gate.on ? L('Pauza de la scroll e activă', 'Scroll break is on') : L('Pauza de la scroll e oprită', 'Scroll break is off')); re(); if (S.gate.on && A && A.gateServiceOn && !A.gateServiceOn()) requestA11y(); };
     body.querySelector('#bhard').onclick = () => body.querySelector('#hardopts').classList.toggle('hidden');
     body.querySelectorAll('[data-h]').forEach(x => x.onclick = () => {
       const v = x.dataset.h; let t;
-      const apply = t => { setHard(t); syncGate(); haptic(); toast(T('Blocat până la ') + hhmm(t)); sheetStack.pop(); openBlock(); };
+      const apply = t => { setHard(t); syncGate(); haptic(); toast(L('Blocat până la ', 'Blocked until ') + hhmm(t)); sheetStack.pop(); openBlock(); };
       if (v === 'c') { openTimePick(apply); return; }
-      if (v === 'x') { openNumber(T('Blocare totală'), T('minute'), 90, 5, 720, m => apply(Date.now() + m * 60000)); return; }
+      if (v === 'x') { openNumber(L('Blocare totală', 'Full block'), L('minute', 'minutes'), 90, 5, 720, m => apply(Date.now() + m * 60000)); return; }
       if (v === 'd') { const d = new Date(); d.setHours(23, 59, 0, 0); t = d.getTime(); }
       else if (v === 'm' || v === 'n') { const d = new Date(); const H = v === 'm' ? 7 : 22; if (d.getHours() >= H) d.setDate(d.getDate() + 1); d.setHours(H, 0, 0, 0); t = d.getTime(); }
       else t = Date.now() + (+v) * 60000;
-      setHard(t); syncGate(); haptic(); toast(T('Blocat până la ') + hhmm(t)); re();
+      setHard(t); syncGate(); haptic(); toast(L('Blocat până la ', 'Blocked until ') + hhmm(t)); re();
     });
-    const off = body.querySelector('#hoff'); off && (off.onclick = () => { if (!confirmTwice('hoff')) return; setHard(0); toast(T('Blocarea totală e oprită')); re(); });
+    const off = body.querySelector('#hoff'); off && (off.onclick = () => { if (!confirmTwice('hoff')) return; setHard(0); toast(L('Blocarea totală e oprită', 'Full block is off')); re(); });
     body.querySelectorAll('[data-cust]').forEach(x => x.onclick = () => {
       const k = x.dataset.cust; const back = () => { sheetStack.pop(); openBlock(); };
-      if (k === 'free') openNumber(T('Minute libere'), T('minute libere înainte de blocare'), S.gate.free || 5, 1, 120, v => { S.gate.free = v; persist(); syncGate(); back(); });
-      if (k === 'fr') openNumber(T('Timpul liber revine după'), T('minute'), S.gate.freeReset, 5, 1440, v => { S.gate.freeReset = v; persist(); syncGate(); back(); });
-      if (k === 'gmin') openNumber(T('Deblocare pentru'), T('minute după ce ai citit'), S.gate.min, 1, 240, v => { S.gate.min = v; persist(); syncGate(); back(); });
+      if (k === 'free') openNumber(L('Minute libere', 'Free minutes'), L('minute libere înainte de blocare', 'free minutes before blocking'), S.gate.free || 5, 1, 120, v => { S.gate.free = v; persist(); syncGate(); back(); });
+      if (k === 'fr') openNumber(L('Timpul liber revine după', 'Free time comes back after'), L('minute', 'minutes'), S.gate.freeReset, 5, 1440, v => { S.gate.freeReset = v; persist(); syncGate(); back(); });
+      if (k === 'gmin') openNumber(L('Deblocare pentru', 'Unlock for'), L('minute după ce ai citit', 'minutes after reading'), S.gate.min, 1, 240, v => { S.gate.min = v; persist(); syncGate(); back(); });
     });
     body.querySelectorAll('[data-free]').forEach(x => x.onclick = () => { S.gate.free = +x.dataset.free; persist(); syncGate(); haptic(); re(); });
     body.querySelectorAll('[data-fr]').forEach(x => x.onclick = () => { S.gate.freeReset = +x.dataset.fr; persist(); syncGate(); haptic(); re(); });
@@ -2310,11 +2409,11 @@ Developer: Mircea Olar.`;
 function appInfo() { try { return A && A.appInfo ? JSON.parse(A.appInfo()) : {}; } catch (e) { return {}; } }
 function requestA11y() {
   if (S.a11yConsent) { A && A.openA11y && A.openA11y(); return; }
-  const h = '<div class="discl"><div class="dic">' + I.shield + T('</div><p class="wdef"><b>Scroll Biblia folosește serviciul de accesibilitate</b> doar ca să te ajute să nu mai dai scroll fără sens.</p>') +
-    T('<ul class="plist"><li>✓ Vede doar <b>ce aplicație e deschisă</b> și, în TikTok / Instagram / YouTube / Facebook, dacă ești pe Reels, Shorts, feed sau mesaje.</li><li>✓ Afișează <b>ecranul de pauză</b> și apasă „Înapoi” sau „Mesaje” <b>doar când alegi tu</b>.</li><li>✗ <b>Nu citește</b> mesajele, nu salvează ce e pe ecran și <b>nu trimite nimic</b> pe internet.</li><li>↺ Îl poți opri oricând din Setări → Accesibilitate.</li></ul></div>') +
-    T('<button class="btn" id="agree" style="width:100%;justify-content:center">Sunt de acord – deschide Accesibilitate</button><button class="btn ghost" id="nagree" style="width:100%;justify-content:center">Nu acum</button>');
-  openSheet(T('Înainte să pornești blocarea'), h, body => {
-    body.querySelector('#agree').onclick = () => { S.a11yConsent = Date.now(); persist(); closeSheet(); A && A.openA11y && A.openA11y(); toast(T('Caută „Scroll Biblia – pauză de la scroll” → Pornit')); };
+  const h = '<div class="discl"><div class="dic">' + I.shield + L('</div><p class="wdef"><b>Scroll Biblia folosește serviciul de accesibilitate</b> doar ca să te ajute să nu mai dai scroll fără sens.</p>', '</div><p class="wdef"><b>Scroll Biblia uses the accessibility service</b> only to help you stop mindless scrolling.</p>') +
+    L('<ul class="plist"><li>✓ Vede doar <b>ce aplicație e deschisă</b> și, în TikTok / Instagram / YouTube / Facebook, dacă ești pe Reels, Shorts, feed sau mesaje.</li><li>✓ Afișează <b>ecranul de pauză</b> și apasă „Înapoi” sau „Mesaje” <b>doar când alegi tu</b>.</li><li>✗ <b>Nu citește</b> mesajele, nu salvează ce e pe ecran și <b>nu trimite nimic</b> pe internet.</li><li>↺ Îl poți opri oricând din Setări → Accesibilitate.</li></ul></div>', '<ul class="plist"><li>✓ Sees only <b>which app is open</b> and, in TikTok / Instagram / YouTube / Facebook, whether you\'re on Reels, Shorts, feed or messages.</li><li>✓ Shows <b>the pause screen</b> and taps “Back” or “Messages” <b>only when you choose</b>.</li><li>✗ <b>Doesn\'t read</b> messages, doesn\'t save what\'s on screen and <b>sends nothing</b> over the internet.</li><li>↺ You can turn it off anytime in Settings → Accessibility.</li></ul></div>') +
+    L('<button class="btn" id="agree" style="width:100%;justify-content:center">Sunt de acord – deschide Accesibilitate</button><button class="btn ghost" id="nagree" style="width:100%;justify-content:center">Nu acum</button>', '<button class="btn" id="agree" style="width:100%;justify-content:center">I agree – open Accessibility</button><button class="btn ghost" id="nagree" style="width:100%;justify-content:center">Not now</button>');
+  openSheet(L('Înainte să pornești blocarea', 'Before you turn on blocking'), h, body => {
+    body.querySelector('#agree').onclick = () => { S.a11yConsent = Date.now(); persist(); closeSheet(); A && A.openA11y && A.openA11y(); toast(L('Caută „Scroll Biblia – pauză de la scroll” → Pornit', 'Find “Scroll Biblia – pauză de la scroll” → On')); };
     body.querySelector('#nagree').onclick = () => sheetBack();
   }, sheetOpen());
 }
@@ -2331,60 +2430,62 @@ function openPrivacy() {
   const ai = appInfo(); const svc = A && A.gateServiceOn ? A.gateServiceOn() : false;
   const fromStore = /vending|samsung/.test(ai.inst || '');
   const row = (ic, bg, t, d) => '<div class="brow">' + tile(ic, bg) + '<span class="bt"><b>' + t + '</b><small>' + d + '</small></span></div>';
-  let h = '<div class="bhead on"><div class="bh-ic">' + I.shield + T('</div><div><b>Datele tale rămân pe telefon</b><small>Fără cont, fără reclame, fără urmărire. Nimic nu e trimis nicăieri.</small></div></div>');
-  h += T('<div class="sec">Ce folosește aplicația și de ce</div>');
-  h += row(I.book, '#2f4a3a', T('Date salvate local'), T('Versete salvate, progres, planuri, setări – doar pe acest telefon'));
-  h += row(I.headphones, '#2b4560', T('Internet – doar pentru narator'), T('Restul aplicației merge offline'));
-  if (!NOGATE) h += row(I.access, svc ? '#2f4a3a' : '#4a4458', T('Accesibilitate – opțional') + (svc ? T(' · pornit') : T(' · oprit')), T('Doar pentru blocarea Reels/Shorts/feed. Nu citește mesaje, nu trimite nimic.'));
-  if (!NOGATE) h += row(I.speaker, '#3a3560', T('Sunet'), T('Oprește temporar sunetul când apare ecranul de pauză'));
+  let h = '<div class="bhead on"><div class="bh-ic">' + I.shield + L('</div><div><b>Datele tale rămân pe telefon</b><small>Fără cont, fără reclame, fără urmărire. Nimic nu e trimis nicăieri.</small></div></div>', '</div><div><b>Your data stays on your phone</b><small>No account, no ads, no tracking. Nothing is sent anywhere.</small></div></div>');
+  h += L('<div class="sec">Ce folosește aplicația și de ce</div>', '<div class="sec">What the app uses and why</div>');
+  h += row(I.book, '#2f4a3a', L('Date salvate local', 'Data stored locally'), L('Versete salvate, progres, planuri, setări – doar pe acest telefon', 'Saved verses, progress, plans, settings – only on this phone'));
+  h += row(I.headphones, '#2b4560', L('Internet – doar pentru narator', 'Internet – only for the narrator'), L('Restul aplicației merge offline', 'The rest of the app works offline'));
+  if (!NOGATE) h += row(I.access, svc ? '#2f4a3a' : '#4a4458', L('Accesibilitate – opțional', 'Accessibility – optional') + (svc ? L(' · pornit', ' · on') : L(' · oprit', ' · off')), L('Doar pentru blocarea Reels/Shorts/feed. Nu citește mesaje, nu trimite nimic.', 'Only for blocking Reels/Shorts/feed. Doesn\'t read messages, sends nothing.'));
+  if (!NOGATE) h += row(I.speaker, '#3a3560', L('Sunet', 'Sound'), L('Oprește temporar sunetul când apare ecranul de pauză', 'Mutes sound briefly while the pause screen shows'));
   if (!NOGATE) {
-  h += T('<div class="sec">Pași de instalare sigură</div><ol class="steps2">') +
-    T('<li><b>„Instalare din surse necunoscute”</b> – Android întreabă dacă aplicația din care deschizi fișierul (ex. Fișierele mele) poate instala. Apasă <i>Setări → Permite</i>. După instalare poți retrage permisiunea.</li>') +
-    T('<li><b>Play Protect: „Aplicație nescanată”</b> – apare la orice aplicație din afara magazinului. Alege <i>Trimite pentru scanare</i> (ajută ca alerta să nu mai apară) sau <i>Mai multe detalii → Instalează oricum</i>.</li>') +
-    T('<li><b>„Setare restricționată” la Accesibilitate</b> – Setări → Aplicații → Scroll Biblia → ⋮ → <i>Permite setările restricționate</i>.</li>') +
-    T('<li><b>Samsung Auto Blocker</b> – dacă blochează instalarea: Setări → Securitate și confidențialitate → Auto Blocker → oprește temporar.</li>') +
-    T('<li><b>Actualizări</b> – instalează versiunea nouă peste cea veche. Amprenta de mai jos rămâne aceeași, deci datele tale se păstrează.</li></ol>');
-  h += T('<div class="sec">Verifică originalul</div><div class="fp"><small>Versiunea ') + esc(ai.v || '?') + ' · Android ' + (ai.sdk || '?') + T(' · instalată ') + (fromStore ? T('din magazin') : T('din fișier APK')) + T('</small><b>Amprentă SHA-256</b><code>') + esc(ai.sha || T('indisponibilă în browser')) + T('</code><small>Instalează doar fișiere cu această amprentă. Dacă e alta, nu e aplicația ta.</small></div>');
+  h += L('<div class="sec">Pași de instalare sigură</div><ol class="steps2">', '<div class="sec">Safe install steps</div><ol class="steps2">') +
+    L('<li><b>„Instalare din surse necunoscute”</b> – Android întreabă dacă aplicația din care deschizi fișierul (ex. Fișierele mele) poate instala. Apasă <i>Setări → Permite</i>. După instalare poți retrage permisiunea.</li>', '<li><b>“Install unknown apps”</b> – Android asks whether the app you open the file from (e.g. My Files) may install. Tap <i>Settings → Allow</i>. After installing you can revoke the permission.</li>') +
+    L('<li><b>Play Protect: „Aplicație nescanată”</b> – apare la orice aplicație din afara magazinului. Alege <i>Trimite pentru scanare</i> (ajută ca alerta să nu mai apară) sau <i>Mai multe detalii → Instalează oricum</i>.</li>', '<li><b>Play Protect: “Unscanned app”</b> – shows for any app from outside the store. Choose <i>Send for scanning</i> (helps the alert stop appearing) or <i>More details → Install anyway</i>.</li>') +
+    L('<li><b>„Setare restricționată” la Accesibilitate</b> – Setări → Aplicații → Scroll Biblia → ⋮ → <i>Permite setările restricționate</i>.</li>', '<li><b>“Restricted setting” for Accessibility</b> – Settings → Apps → Scroll Biblia → ⋮ → <i>Allow restricted settings</i>.</li>') +
+    L('<li><b>Samsung Auto Blocker</b> – dacă blochează instalarea: Setări → Securitate și confidențialitate → Auto Blocker → oprește temporar.</li>', '<li><b>Samsung Auto Blocker</b> – if it blocks the install: Settings → Security and privacy → Auto Blocker → turn off temporarily.</li>') +
+    L('<li><b>Actualizări</b> – instalează versiunea nouă peste cea veche. Amprenta de mai jos rămâne aceeași, deci datele tale se păstrează.</li></ol>', '<li><b>Updates</b> – install the new version over the old one. The fingerprint below stays the same, so your data is kept.</li></ol>');
+  h += L('<div class="sec">Verifică originalul</div><div class="fp"><small>Versiunea ', '<div class="sec">Verify the original</div><div class="fp"><small>Version ') + esc(ai.v || '?') + ' · Android ' + (ai.sdk || '?') + L(' · instalată ', ' · installed ') + (fromStore ? L('din magazin', 'from a store') : L('din fișier APK', 'from an APK file')) + L('</small><b>Amprentă SHA-256</b><code>', '</small><b>SHA-256 fingerprint</b><code>') + esc(ai.sha || L('indisponibilă în browser', 'not available in browser')) + L('</code><small>Instalează doar fișiere cu această amprentă. Dacă e alta, nu e aplicația ta.</small></div>', '</code><small>Only install files with this fingerprint. If it\'s different, it isn\'t your app.</small></div>');
   }
-  h += T('<div class="sec">Politica de confidențialitate</div><pre class="policy">') + esc(UI_EN ? PRIVACY_EN : PRIVACY_TEXT) + T('</pre><button class="btn" id="cpy">Copiază politica</button>');
-  h += T('<div class="sec">Datele mele</div><button class="btn ghost" id="wipe" style="color:#ff8a8a">Șterge toate datele (apasă de 2 ori)</button><p class="hint">Șterge versetele salvate, progresul, statisticile, planurile și setările de blocare. Textele Bibliei rămân.</p>');
-  openSheet(T('Confidențialitate și siguranță'), h, body => {
-    body.querySelector('#cpy').onclick = () => { if (A && A.copyText) A.copyText(UI_EN ? PRIVACY_EN : PRIVACY_TEXT); else try { clipCopy(UI_EN ? PRIVACY_EN : PRIVACY_TEXT); } catch (e) {} toast(T('Politica a fost copiată')); };
-    body.querySelector('#wipe').onclick = () => { if (!confirmTwice('wipe')) return; try { localStorage.removeItem(KEY); } catch (e) {} try { A && A.wipeNative && A.wipeNative(); } catch (e) {} toast(T('Toate datele au fost șterse')); setTimeout(() => location.reload(), 600); };
+  h += L('<div class="sec">Politica de confidențialitate</div><pre class="policy">', '<div class="sec">Privacy policy</div><pre class="policy">') + esc(UI_EN ? PRIVACY_EN : PRIVACY_TEXT) + L('</pre><button class="btn" id="cpy">Copiază politica</button>', '</pre><button class="btn" id="cpy">Copy the policy</button>');
+  h += L('<div class="sec">Datele mele</div><button class="btn ghost" id="wipe" style="color:#ff8a8a">Șterge toate datele (apasă de 2 ori)</button><p class="hint">Șterge versetele salvate, progresul, statisticile, planurile și setările de blocare. Textele Bibliei rămân.</p>', '<div class="sec">My data</div><button class="btn ghost" id="wipe" style="color:#ff8a8a">Delete all data (tap twice)</button><p class="hint">Deletes saved verses, progress, stats, plans and blocking settings. The Bible texts stay.</p>');
+  openSheet(L('Confidențialitate și siguranță', 'Privacy & safety'), h, body => {
+    body.querySelector('#cpy').onclick = () => { if (A && A.copyText) A.copyText(UI_EN ? PRIVACY_EN : PRIVACY_TEXT); else try { clipCopy(UI_EN ? PRIVACY_EN : PRIVACY_TEXT); } catch (e) {} toast(L('Politica a fost copiată', 'Policy copied')); };
+    body.querySelector('#wipe').onclick = () => { if (!confirmTwice('wipe')) return; try { localStorage.removeItem(KEY); } catch (e) {} try { A && A.wipeNative && A.wipeNative(); } catch (e) {} toast(L('Toate datele au fost șterse', 'All data deleted')); setTimeout(() => location.reload(), 600); };
   }, sheetOpen());
 }
 
 /* menu & settings */
 function openLibMenu() {
   const nS = Object.keys(S.saved).length, nL = Object.keys(S.liked).length;
-  const h = '<button class="mitem" data-m="plans">' + I.cal + T('Planuri de citire<small>') + (S.plan ? T('1 activ') : '') + '</small></button>' +
-    '<button class="mitem" data-m="topics">' + I.tags + T('Versete pe teme<small>') + ((TOPICS.find(t => t[0] === S.topic) || [0, '', T('toate')])[2]) + '</small></button>' +
+  const h = '<button class="mitem" data-m="plans">' + I.cal + L('Planuri de citire<small>', 'Reading plans<small>') + (S.plan ? L('1 activ', '1 active') : '') + '</small></button>' +
+    '<button class="mitem" data-m="topics">' + I.tags + L('Versete pe teme<small>', 'Verses by topic<small>') + ((TOPICS.find(t => t[0] === S.topic) || [0, '', L('toate', 'all')])[2]) + '</small></button>' +
     '<button class="mitem" data-m="saved">' + I.save + L('Versete salvate și apreciate', 'Saved & liked verses') + '<small>' + nS + ' · ♥ ' + nL + '</small></button>' +
     '<button class="mitem" data-m="nave">' + I.tags + L('Biblia pe teme', 'Topical Bible') + '<small>Nave</small></button>' +
     '<button class="mitem" data-m="gnames">' + I.book + L('Numele lui Dumnezeu', 'Names of God') + '</button>' +
-    '<button class="mitem" data-m="votd">' + I.shuffle + T('Versetul zilei</button>') +
+    '<button class="mitem" data-m="votd">' + I.shuffle + L('Versetul zilei</button>', 'Verse of the day</button>') +
     '<button class="mitem" data-m="dict">' + I.book + L('Dicționar biblic', 'Bible dictionary') + '<small>Easton · Hitchcock</small></button>';
   openSheet(L('Citire și studiu', 'Reading & study'), h, body => body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const m = b.dataset.m;
     if (m === 'plans') { closeSheet(); openPlans(); } else if (m === 'topics') openTopics(); else if (m === 'saved') openSaved('saved'); else if (m === 'nave') openNaveSearch(); else if (m === 'gnames') openGodNames(); else if (m === 'votd') { closeSheet(); showVotd(); } else if (m === 'dict') openDictSearch(); }), true);
 }
 function openMenu() {
   const nS = Object.keys(S.saved).length, nL = Object.keys(S.liked).length;
-  const h = '<div class="menu-stats"><div class="stat"><b>' + streak() + T('</b><span>zile la rând</span></div><div class="stat"><b>') + (S.days[today()] || 0) + T('</b><span>versete azi</span></div><div class="stat"><b>') + (S.total || 0) + T('</b><span>versete total</span></div></div>') +
+  const h = '<div class="menu-stats"><div class="stat"><b>' + streak() + L('</b><span>zile la rând</span></div><div class="stat"><b>', '</b><span>day streak</span></div><div class="stat"><b>') + (S.days[today()] || 0) + L('</b><span>versete azi</span></div><div class="stat"><b>', '</b><span>verses today</span></div><div class="stat"><b>') + (S.total || 0) + L('</b><span>versete total</span></div></div>', '</b><span>verses total</span></div></div>') +
     '<button class="mitem" data-m="study">' + I.pen + L('Mod studiu · notițe', 'Study mode · notes') + '<small>' + ((S.notes || []).length || '') + '</small></button>' +
     '<button class="mitem" data-m="chron">' + I.cal + L('Cronologie biblică', 'Biblical chronology') + '<small>' + L('de la Geneza la Apocalipsa', 'Genesis to Revelation') + '</small></button>' +
-    '<button class="mitem" data-m="lib">' + I.book + L('Citire și studiu', 'Reading & study') + '<small>' + L('planuri, salvate, dicționar ›', 'plans, saved, dictionary ›') + '</small></button>' +
-    '<button class="mitem" data-m="stats">' + I.chart + T('Statistici și progres</button>') +
-    (NOGATE ? '' : '<button class="mitem" data-m="block">' + I.shield + T('Blocare aplicații de scrolling<small>') + (hardUntil() > Date.now() ? T('🔒 până ') + hhmm(hardUntil()) : S.gate.on ? T('activă') : T('oprită')) + '</small></button>') +
+    '<button class="mitem" data-m="saved">' + I.save + L('Salvate și apreciate', 'Saved and liked') + '<small>' + Object.keys(S.saved).length + ' · ♥ ' + Object.keys(S.liked).length + '</small></button>' +
+    '<button class="mitem" data-m="lib">' + I.book + L('Citire și studiu', 'Reading & study') + '<small>' + L('planuri, dicționar, teme ›', 'plans, dictionary, topics ›') + '</small></button>' +
+    '<button class="mitem" data-m="stats">' + I.chart + L('Statistici și progres</button>', 'Stats & progress</button>') +
+    (NOGATE ? '' : '<button class="mitem" data-m="block">' + I.shield + L('Blocare aplicații de scrolling<small>', 'Block scrolling apps<small>') + (hardUntil() > Date.now() ? L('🔒 până ', '🔒 until ') + hhmm(hardUntil()) : S.gate.on ? L('activă', 'on') : L('oprită', 'off')) + '</small></button>') +
     (WEB && !STANDALONE ? '<button class="mitem" data-m="inst">' + I.book + (UI_EN ? 'Install on iPhone' : 'Instalează pe iPhone') + '</button>' : '') +
-    '<button class="mitem" data-m="guide">' + I.book + L('Ghid complet', 'Full guide') + '<small>' + L('ce face fiecare funcție', 'what each feature does') + '</small></button>' +
-    '<button class="mitem" data-m="set">' + I.gear + T('Setări</button>') +
-    '<button class="mitem" data-m="priv">' + I.shield + T('Confidențialitate și siguranță</button>');
+    '<button class="mitem" data-m="guide">' + I.book + L('Ghid complet', 'Full guide') + '<small>' + L('tururi ghidate și lista funcțiilor', 'guided tours and the feature list') + '</small></button>' +
+    '<button class="mitem" data-m="set">' + I.gear + L('Setări</button>', 'Settings</button>') +
+    '<button class="mitem" data-m="priv">' + I.shield + L('Confidențialitate și siguranță</button>', 'Privacy & safety</button>');
   openSheet('Scroll Biblia', h, body => (body.querySelector('.menu-stats').onclick = () => openStats(), body).querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
     const m = b.dataset.m;
-    if (m === 'guide') { closeSheet(); setTimeout(() => coachStart(0), 250); return; }
+    if (m === 'guide') { openTourMenu(); return; }
     if (m === 'study') { closeSheet(); openStudy(); return; }
     if (m === 'chron') { closeSheet(); openChron(); return; }
     if (m === 'lib') { openLibMenu(); return; }
+    if (m === 'saved') { openSaved(); return; }
     if (m === 'sleep') { openSleep(true); return; }
     if (m === 'dict') { openDictSearch(); return; } if (m === 'nave') { openNaveSearch(); return; } if (m === 'gnames') { openGodNames(); return; }
     if (m === 'books') { openBooks(); } else if (m === 'search') openSearch(); else if (m === 'saved') openSaved('saved'); else if (m === 'liked') openSaved('liked');
@@ -2392,7 +2493,7 @@ function openMenu() {
   }));
 }
 let confirmK = '', confirmT = 0;
-function confirmTwice(k) { const n = Date.now(); if (confirmK === k && n - confirmT < 3000) { confirmK = ''; return true; } confirmK = k; confirmT = n; toast(T('Apasă încă o dată pentru confirmare')); return false; }
+function confirmTwice(k) { const n = Date.now(); if (confirmK === k && n - confirmT < 3000) { confirmK = ''; return true; } confirmK = k; confirmT = n; toast(L('Apasă încă o dată pentru confirmare', 'Tap once more to confirm')); return false; }
 /* ---------- progress sync (Google Drive appDataFolder) + backup file ----------
    Three-way merge against the last synced copy, so deletions on one device are kept on the other. */
 const SYNC_FILE = 'scroll-biblia.json', SYNC_BASE = KEY + '.syncBase', GCID_DEF = '';
@@ -2422,7 +2523,7 @@ function syncMerge(L, R, B) {
     notes: addArr(L.notes, R.notes, (a, c) => (a.u || 0) >= (c.u || 0) ? a : c), plans, plan: sc('plan'), readPos: sc('readPos'), lastCol: sc('lastCol'), recent: [...new Set([...(R.recent || []), ...(L.recent || [])])].slice(-600) };
 }
 function syncApply(M) {
-  const reload = M.bits !== S.bits; Object.assign(S, M); try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(SYNC_BASE, JSON.stringify(syncPayload())); } catch (e) {}
+  const reload = M.bits !== S.bits; Object.assign(S, M); try { saveState(); localStorage.setItem(SYNC_BASE, JSON.stringify(syncPayload())); } catch (e) {}
   for (const k in PBITS) delete PBITS[k]; return reload;
 }
 function gisLoad(cb) { if (window.google && google.accounts && google.accounts.oauth2) return cb(); const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = cb; s.onerror = () => toast(L('Nu mă pot conecta la Google (verifică internetul)', 'Cannot reach Google')); document.head.appendChild(s); }
@@ -2486,48 +2587,65 @@ function openSyncSetup() {
       body.querySelector('#gcidSave').onclick = () => { S.gcid = body.querySelector('#gcidIn').value.trim(); SYNC.tc = null; persist(); toast('OK'); };
     }, sheetOpen());
 }
+/* Settings: each section folds open/closed; the first one starts open */
+const SET_OPEN = { 0: 1 };
+function setGroups(body) {
+  const secs = [...body.querySelectorAll('.sec')]; if (secs.length < 2) return;
+  secs.forEach((sec, k) => {
+    const g = document.createElement('div'); g.className = 'sgrp'; let n = sec.nextSibling;
+    while (n && !(n.classList && n.classList.contains('sec'))) { const nx = n.nextSibling; g.appendChild(n); n = nx; }
+    sec.after(g); sec.classList.add('sfold'); sec.setAttribute('role', 'button'); sec.tabIndex = 0;
+    const set = o => { g.hidden = !o; sec.classList.toggle('open', !!o); sec.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+    set(SET_OPEN[k]); sec.onclick = () => { SET_OPEN[k] = SET_OPEN[k] ? 0 : 1; set(SET_OPEN[k]); };
+  });
+}
 function openSettings() {
   const seg = (k, opts) => '<div class="seg">' + opts.map(([v, t]) => '<button data-k="' + k + '" data-v="' + v + '" class="' + (S[k] === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
   const h = '<div class="sec">' + L('Citire', 'Reading') + '</div>' +
-    '<div class="row"><span>' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</span>' + seg('lang', [['ro', T('Română')], ['en', 'English'], ['both', T('Ambele')]]) + '</div>' +
+    '<div class="row"><span>' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</span>' + seg('lang', [['ro', L('Română', 'Romanian')], ['en', 'English'], ['both', L('Ambele', 'Both')]]) + '</div>' +
     '<div class="row"><span>' + L('Aspect', 'Appearance') + '</span><div class="seg">' + [['auto', L('Automat', 'Auto')], ['day', L('Zi', 'Day')], ['night', L('Noapte', 'Night')]].map(([v, t]) => '<button data-md="' + v + '" class="' + ((S.mode || 'auto') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
-    T('<div class="row"><span>Mărime text</span><input type="range" id="fs" min="0.8" max="1.4" step="0.05" value="') + S.fs + '"></div>' +
+    L('<div class="row"><span>Mărime text</span><input type="range" id="fs" min="0.8" max="1.4" step="0.05" value="', '<div class="row"><span>Text size</span><input type="range" id="fs" min="0.8" max="1.4" step="0.05" value="') + S.fs + '"></div>' +
     '<div class="row"><span>' + L('Spațiu între rânduri', 'Line spacing') + '</span><div class="seg">' + [['1.3', L('Strâns', 'Tight')], ['1.46', L('Normal', 'Normal')], ['1.7', L('Larg', 'Relaxed')]].map(([v, t]) => '<button data-lh="' + v + '" class="' + (String(S.lh || 1.46) === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     '<div class="row"><span>' + L('Contrast ridicat', 'High contrast') + '</span><button class="sw ' + (S.hc ? 'on' : '') + '" id="hcsw" role="switch" aria-checked="' + (S.hc ? 'true' : 'false') + '"></button></div>' +
-    '<button class="mitem" id="toVoice">' + I.speaker + T('Voce pentru citire<small>›</small></button>') +
+    '<div class="row"><span>' + L('Mărimea textului mărește și butoanele și meniurile', 'Text size also enlarges buttons and menus') + '</span><button class="sw ' + (S.uiz === 0 ? '' : 'on') + '" id="uizsw" role="switch" aria-checked="' + (S.uiz === 0 ? 'false' : 'true') + '"></button></div>' +
+    '<div class="row"><span>' + L('Blochează zoom-ul cu două degete', 'Block two-finger zoom') + '</span><button class="sw ' + (S.zlock ? 'on' : '') + '" id="zlsw" role="switch" aria-checked="' + (S.zlock ? 'true' : 'false') + '"></button></div>' +
+    '<button class="mitem" id="toVoice">' + I.speaker + L('Voce pentru citire<small>›</small></button>', 'Read-aloud voice<small>›</small></button>') +
     '<div class="row"><span>' + L('Mod studiu la pornire', 'Study mode on start') + '</span>' + stAutoSeg() + '</div>' +
-    T('<div class="row"><span>Vibrație la atingere</span><button class="sw ') + (S.haptics ? 'on' : '') + '" id="hap"></button></div>' +
+    L('<div class="row"><span>Vibrație la atingere</span><button class="sw ', '<div class="row"><span>Haptic feedback</span><button class="sw ') + (S.haptics ? 'on' : '') + '" id="hap"></button></div>' +
     '<div class="sec">' + L('Limbi și traduceri', 'Languages and translations') + '</div>' +
     '<div class="row"><span>🌐 English interface<br><small class="muted">' + (UI_EN ? 'Menus and buttons in English' : 'Meniuri și butoane în engleză') + '</small></span><button class="sw ' + (UI_EN ? 'on' : '') + '" id="uien"></button></div>' +
     '<button class="mitem" id="toVer">🌐 ' + L('Traduceri (VDC, BTF, KJV, WEB…)', 'Translations (VDC, BTF, KJV, WEB…)') + '<small>' + verAbbr(PRI) + ' ›</small></button>' +
     '<div class="sec">' + L('Sincronizare și mementouri', 'Sync and reminders') + '</div>' +
     '<button class="mitem" id="toSync">☁ ' + L('Sincronizare telefon ↔ PC', 'Sync phone ↔ PC') + '<small>' + (S.gsync ? 'Google Drive ✓' : '') + ' ›</small></button>' +
     '<button class="mitem" id="toRem">' + I.bell + L('Mementouri de citire', 'Reading reminders') + '<small>' + remSummary() + ' ›</small></button>' +
-    (NOGATE ? '' : '<button class="mitem" id="toBlock">' + I.shield + T('Blocare aplicații de scrolling<small>') + (S.gate.on ? T('activă') : T('oprită')) + ' ›</small></button>') +
+    (NOGATE ? '' : '<button class="mitem" id="toBlock">' + I.shield + L('Blocare aplicații de scrolling<small>', 'Block scrolling apps<small>') + (S.gate.on ? L('activă', 'on') : L('oprită', 'off')) + ' ›</small></button>') +
     '<div class="sec">' + L('Date', 'Data') + '</div>' +
-    T('<div class="row"><span>Statistici zilnice</span><button class="btn ghost" id="reset" style="margin:0">Resetează</button></div>') +
-    T('<div class="row"><span>Progresul în Biblie</span><button class="btn ghost" id="resetP" style="margin:0">Resetează</button></div>') +
+    L('<div class="row"><span>Statistici zilnice</span><button class="btn ghost" id="reset" style="margin:0">Resetează</button></div>', '<div class="row"><span>Daily stats</span><button class="btn ghost" id="reset" style="margin:0">Reset</button></div>') +
+    L('<div class="row"><span>Progresul în Biblie</span><button class="btn ghost" id="resetP" style="margin:0">Resetează</button></div>', '<div class="row"><span>Bible progress</span><button class="btn ghost" id="resetP" style="margin:0">Reset</button></div>') +
     '<div class="sec">' + L('Despre', 'About') + '</div>' + '<button class="mitem" id="toGuide">📘 ' + L('Ghid complet', 'Full guide') + '<small>›</small></button>' + '<button class="mitem" id="toTour">👋 ' + L('Ghid rapid', 'Quick tour') + '<small>›</small></button>' +
-    '<button class="mitem" id="toPriv">' + I.shield + T('Confidențialitate și siguranță<small>›</small></button>') +
-    T('<p class="about">Texte: Biblia Dumitru Cornilescu (română) și King James Version cu numere Strong (engleză). Dicționar: Strong’s Hebrew & Greek. Trimiteri: OpenBible.info (Treasury of Scripture Knowledge și voturi).<br>Totul se păstrează doar pe telefon; aplicația funcționează fără internet.</p>');
-  openSheet(T('Setări'), h, body => {
+    '<button class="mitem" id="toPriv">' + I.shield + L('Confidențialitate și siguranță<small>›</small></button>', 'Privacy & safety<small>›</small></button>') +
+    L('<p class="about">Texte: Biblia Dumitru Cornilescu (română) și King James Version cu numere Strong (engleză). Dicționar: Strong’s Hebrew & Greek. Trimiteri: OpenBible.info (Treasury of Scripture Knowledge și voturi).<br>Totul se păstrează doar pe telefon; aplicația funcționează fără internet.</p>', '<p class="about">Texts: Dumitru Cornilescu Bible (Romanian) and King James Version with Strong\'s numbers (English). Dictionary: Strong\'s Hebrew & Greek. Cross-references: OpenBible.info (Treasury of Scripture Knowledge and votes).<br>Everything stays on the phone; the app works without internet.</p>');
+  openSheet(L('Setări', 'Settings'), h, body => {
+    setGroups(body);
     body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { S[b.dataset.k] = b.dataset.v; persist(); refresh(); openSettings(); });
     stBindAutoSeg(body);
     body.querySelector('#toVer').onclick = () => openVersions();
     body.querySelector('#toGuide').onclick = () => openGuide();
-    body.querySelector('#toTour').onclick = () => { closeSheet(); openTour(true); };
+    body.querySelector('#toTour').onclick = () => { openTourMenu(); };
     body.querySelector('#toRem').onclick = () => openReminders();
     body.querySelectorAll('[data-lh]').forEach(b => b.onclick = () => { S.lh = +b.dataset.lh; persist(); applyA11y(); body.querySelectorAll('[data-lh]').forEach(x => x.classList.toggle('on', x === b)); });
+    body.querySelector('#uizsw').onclick = e => { S.uiz = S.uiz === 0 ? 1 : 0; e.target.classList.toggle('on', S.uiz !== 0); e.target.setAttribute('aria-checked', S.uiz !== 0 ? 'true' : 'false'); persist(); applyA11y(); };
+    body.querySelector('#zlsw').onclick = e => { S.zlock = S.zlock ? 0 : 1; e.target.classList.toggle('on', !!S.zlock); e.target.setAttribute('aria-checked', S.zlock ? 'true' : 'false'); persist(); applyA11y(); toast(S.zlock ? L('Zoom blocat', 'Zoom blocked') : L('Zoom cu două degete permis', 'Two-finger zoom allowed')); };
     body.querySelector('#hcsw').onclick = e => { S.hc = !S.hc; e.target.classList.toggle('on', S.hc); e.target.setAttribute('aria-checked', S.hc ? 'true' : 'false'); persist(); applyA11y(); };
-    body.querySelector('#fs').oninput = e => { S.fs = +e.target.value; persist(); refresh(); };
+    body.querySelector('#fs').oninput = e => { S.fs = +e.target.value; persist(); applyA11y(); refresh(); };
     const tb = body.querySelector('#toBlock'); tb && (tb.onclick = () => openBlock());
     body.querySelector('#toVoice').onclick = () => openVoicePicker();
     body.querySelector('#toPriv').onclick = () => openPrivacy(); body.querySelector('#toSync').onclick = () => openSyncSetup();
     body.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { S.mode = b.dataset.md; persist(); applyTheme(); haptic(); body.querySelectorAll('[data-md]').forEach(x => x.classList.toggle('on', x === b)); });
-    body.querySelector('#uien').onclick = e => { S.uiLang = UI_EN ? 'ro' : 'en'; e.target.classList.toggle('on', S.uiLang === 'en'); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (x) {} try { A && A.setUiLang && A.setUiLang(S.uiLang); } catch (x) {} toast(S.uiLang === 'en' ? 'Switching to English…' : 'Se trece pe română…'); setTimeout(() => location.reload(), 350); };
+    body.querySelector('#uien').onclick = e => { S.uiLang = UI_EN ? 'ro' : 'en'; e.target.classList.toggle('on', S.uiLang === 'en'); try { saveState(); } catch (x) {} try { A && A.setUiLang && A.setUiLang(S.uiLang); } catch (x) {} toast(S.uiLang === 'en' ? 'Switching to English…' : 'Se trece pe română…'); setTimeout(() => location.reload(), 350); };
     body.querySelector('#hap').onclick = e => { S.haptics = !S.haptics; e.target.classList.toggle('on', S.haptics); persist(); };
-    body.querySelector('#reset').onclick = () => { if (!confirmTwice('reset')) return; S.days = {}; S.total = 0; S.todaySeen = []; todaySet = new Set(); persist(); updateStats(); toast(T('Statistici resetate')); };
-    body.querySelector('#resetP').onclick = () => { if (!confirmTwice('resetP')) return; BITS.fill(0); readCount = 0; saveBits(); persist(); updateStats(); toast(T('Progres resetat')); };
+    body.querySelector('#reset').onclick = () => { if (!confirmTwice('reset')) return; S.days = {}; S.total = 0; S.todaySeen = []; todaySet = new Set(); persist(); updateStats(); toast(L('Statistici resetate', 'Stats reset')); };
+    body.querySelector('#resetP').onclick = () => { if (!confirmTwice('resetP')) return; BITS.fill(0); readCount = 0; saveBits(); persist(); updateStats(); toast(L('Progres resetat', 'Progress reset')); };
   }, true);
 }
 function showVotd() {
@@ -2536,9 +2654,9 @@ function showVotd() {
   FY.items.splice(FY.i + 1, 0, it); go(1);
 }
 $('#btnMenu').innerHTML = I.menu; $('#btnSearch').innerHTML = I.search;
-$('#btnUiLang').textContent = UI_EN ? 'EN' : 'RO';
+$('#btnUiLang').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg><small>' + (UI_EN ? 'EN' : 'RO') + '</small>'; $('#btnUiLang').setAttribute('aria-label', UI_EN ? 'App language: English (switch to Romanian)' : 'Limba aplicației: română (comută pe engleză)');
 $('#btnUiLang').onclick = () => { const to = UI_EN ? 'ro' : 'en'; S.uiLang = to; if (S.lang !== 'both') S.lang = to; S.ver = S.ver || {};
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (x) {} try { A && A.setUiLang && A.setUiLang(to); } catch (x) {}
+  try { saveState(); } catch (x) {} try { A && A.setUiLang && A.setUiLang(to); } catch (x) {}
   toast(to === 'en' ? 'English · Romanian second' : 'Română · engleza secundară'); setTimeout(() => location.reload(), 350); };
 $('#btnMenu').onclick = openMenu;
 (() => { if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return; const R = document.documentElement; let t = null;
@@ -2554,7 +2672,7 @@ $('#btnMenu').onclick = openMenu;
   sh.addEventListener('touchstart', e => { const t = e.target; fromBody = !t.closest('.grab,.sheet-head'); if (fromBody && $('#sheetBody').scrollTop > 0) { sy = null; return; } if (t.closest('input,.seg,input[type=range]')) { sy = null; return; } sy = e.touches[0].clientY; sd = 0; sh.style.transition = 'none'; }, { passive: true });
   sh.addEventListener('touchmove', e => { if (sy == null) return; sd = e.touches[0].clientY - sy; if (fromBody && (sd < 0 || $('#sheetBody').scrollTop > 0)) { sy = null; sh.style.transform = ''; return; } if (sd > 0) sh.style.transform = 'translateY(' + sd + 'px)'; }, { passive: true });
   sh.addEventListener('touchend', () => { if (sy == null) return; sy = null; sh.style.transition = 'transform .22s'; if (sd > 110) { sh.style.transform = 'translateY(100%)'; setTimeout(() => { closeSheet(); sh.style.transform = ''; sh.style.transition = ''; }, 200); } else { sh.style.transform = ''; } });
-})(); $('#btnPlans').innerHTML = I.cal + T('<span>Planuri</span>'); $('#btnPlans').onclick = openPlans; $('#btnSleep').onclick = () => openSleep(); sleepBtn(); if (NOGATE) $('#btnBlock').style.display = 'none'; $('#btnBlock').innerHTML = I.shield + T('<span>Blocare</span>'); $('#btnBlock').onclick = openBlock; updateBlockBtn(); setInterval(updateBlockBtn, 30000); $('#bottom').onclick = () => openStats(); $('#btnSearch').onclick = openSearch;
+})(); $('#btnPlans').innerHTML = I.cal + L('<span>Planuri</span>', '<span>Plans</span>'); $('#btnPlans').onclick = openPlans; $('#btnSleep').onclick = () => openSleep(); sleepBtn(); if (NOGATE) $('#btnBlock').style.display = 'none'; $('#btnBlock').innerHTML = I.shield + L('<span>Blocare</span>', '<span>Blocking</span>'); $('#btnBlock').onclick = openBlock; updateBlockBtn(); setInterval(updateBlockBtn, 30000); $('#bottom').onclick = () => openStats(); $('#btnSearch').onclick = openSearch;
 
 /* ---------- start ---------- */
 if (S.votd !== today()) { FY.items.push({ g: verseOfDay(), votd: true }); S.votd = today(); }
@@ -3223,7 +3341,7 @@ function openPerson(i) {
   });
 }
 function stRenderBible() {
-  const r = ref(STUDY.g), l = stLang(), vs = BIB[l][r.b][r.c];
+  const r = ref(STUDY.g), l = BIB[stLang()] ? stLang() : 'ro', vs = BIB[l][r.b][r.c];
   $('#stBook').textContent = BK[l][r.b] + ' ' + (r.c + 1);
   $('#stVerses').innerHTML = ctxRow(r.b, r.c) + vs.map((t, i) => {
     const g = G(r.b, r.c, i);
@@ -3309,7 +3427,7 @@ function clipCopy(t) { // clipboard with a fallback when the browser refuses (pe
   try { const pr = navigator.clipboard && navigator.clipboard.writeText(t); if (pr && pr.catch) pr.catch(legacy); else if (!pr) legacy(); } catch (e) { legacy(); }
   return { catch() {}, then(f) { f && f(); return this; } };
 }
-function stCopy(t) { try { if (A && A.copyText) A.copyText(t); else clipCopy(t); } catch (e) {} hap(0); toast(T('Copiat')); }
+function stCopy(t) { try { if (A && A.copyText) A.copyText(t); else clipCopy(t); } catch (e) {} hap(0); toast(L('Copiat', 'Copied')); }
 function stStrongPv(code, g) {
   if (!window.LEX_H) { loadLex(() => stStrongPv(code, g)); return; }
   const e = lexEntry(code); if (!e) return; stClosePv();
@@ -3652,8 +3770,8 @@ function stMore() {
     body.querySelector('#stTpl').onclick = () => stNewSheet();
     body.querySelector('#stChron').onclick = () => { closeSheet(); const rr = ref(STUDY.g); openChron(rr.b === 0 && rr.c < 11 ? 'g' : BOOKY[rr.b]); };
     const text = () => { stSave(true); const d = $('#stDoc'); return d.innerText.replace(/⠿/g, '').replace(/\n{3,}/g, '\n\n').trim(); };
-    body.querySelector('#stShare').onclick = () => { const t = text(); if (A && A.share) A.share(t); else if (navigator.share) navigator.share({ text: t }).catch(() => {}); else { try { clipCopy(t); toast(T('Copiat')); } catch (e) {} } };
-    body.querySelector('#stCopy').onclick = () => { const t = text(); try { A && A.copyText ? A.copyText(t) : clipCopy(t); } catch (e) {} toast(T('Copiat')); };
+    body.querySelector('#stShare').onclick = () => { const t = text(); if (A && A.share) A.share(t); else if (navigator.share) navigator.share({ text: t }).catch(() => {}); else { try { clipCopy(t); toast(L('Copiat', 'Copied')); } catch (e) {} } };
+    body.querySelector('#stCopy').onclick = () => { const t = text(); try { A && A.copyText ? A.copyText(t) : clipCopy(t); } catch (e) {} toast(L('Copiat', 'Copied')); };
     body.querySelector('#stDup').onclick = () => { stSave(true); const c = stCur(); const n = { id: 'n' + Date.now(), h: c.h, u: Date.now() }; stNotes().unshift(n); S.noteCur = n.id; persist(); closeSheet(); openStudy(); toast(L('Foaie duplicată', 'Sheet duplicated')); };
     stBindAutoSeg(body);
   });
@@ -3799,11 +3917,30 @@ updateTopicTab(); setMode('read'); window.__ready = true; try { stAutoStart(); }
 if (WEB && 'serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 if (WEB && IOS && !STANDALONE && !S.instHint) { S.instHint = 1; persist(); setTimeout(() => toast(UI_EN ? 'Tip: ☰ → Install on iPhone' : 'Sfat: ☰ → Instalează pe iPhone'), 2500); }
 try { const tt = $('#toast'); tt && tt.setAttribute('role', 'status'); tt && tt.setAttribute('aria-live', 'polite'); const sh = $('#sheet'); sh && (sh.setAttribute('role', 'dialog'), sh.setAttribute('aria-modal', 'true')); const bs = $('#btnSearch'); bs && bs.setAttribute('aria-label', L('Caută', 'Search')); const bu = $('#btnUiLang'); bu && bu.setAttribute('aria-label', L('Schimbă limba aplicației', 'Switch app language')); document.querySelectorAll('#sheet .x, #scrim').forEach(x => x.setAttribute('aria-hidden', 'true')); } catch (e) {}
-try { if (!S.tour && !S.total && !(S.days && Object.keys(S.days).length > 1)) setTimeout(() => openTour(), 1200); else if (!S.tour) { S.tour = 1; persist(); } } catch (e) {}
+try { if (!S.tour && !S.total && !(S.days && Object.keys(S.days).length > 1)) setTimeout(() => openWelcome(), 1200); else { if (!S.tour) { S.tour = 1; persist(); } setTimeout(wordHint, 3500); } } catch (e) {}
 try { const wm = document.createElement('div'); wm.id = 'verWm'; wm.textContent = 'V' + APP_VER; document.body.appendChild(wm); } catch (e) {}
 if (S.onv) { delete S.onv; persist(); }
 ['ro', 'en'].forEach(l => { const v = (S.ver || {})[l]; if (v && VVAR[v]) loadVer(v, () => refresh()); });
-window.__t = { coachStart, coachGo, coachStop, COACH, openSearch, openVerseMore, openSettings, openGuide, rc: () => readCount, ttsStart, openVersions, curVer, alignRo, loadAlign, openNave, openGodNames, loadNave, openDict, openDictSearch, dMatch, dVerse, loadDict, openChron, crZoomTo, openPerson, openMap, loadGeo, placesInChapter, loadPeople, openCtx, placeCard, stNavGo: g => { STUDY.g = g; STUDY.sel = []; stRenderBible(); }, G, stStrongPv, openWord, openStudy, closeStudy, stInsert, closeSheet, closePlans, openPlanDetail, openVerse, openWord, requestA11y }; window.__dbg = () => ({ mode, fy: FY.i, n: FY.items.length, pl: PL.i, wl: wheelLock - Date.now() }); syncGate(); try { A && A.ready && A.ready(); } catch (e) {}
+/* first use of a feature → its short tour (only until the full tour is done) */
+{ const needEN = f => function () { const a = arguments, t = this; if (window.BIBLE_EN) return f.apply(t, a); loadData('en', () => f.apply(t, a)); };
+  wordTap = needEN(wordTap); openWord = needEN(openWord); origFind = needEN(origFind); openExplore = needEN(openExplore); openVerse = needEN(openVerse); openVerseMore = needEN(openVerseMore); openSearchMore = needEN(openSearchMore); ilFill = needEN(ilFill); }
+/* background: cross-references, then the KJV, then the search index, in small idle chunks so scrolling never stutters */
+setTimeout(() => loadData('xref', () => loadData('en', () => normWarm('ro'))), 700);
+function normWarm(l) {
+  if (NORMC[l] || !BIB[l]) return; const a = new Array(TOTAL); const flat = []; for (const b of BIB[l]) for (const c of b) for (const v of c) flat.push(v);
+  let i = 0; const step = dl => { const end = Math.min(TOTAL, i + 2500); for (; i < end; i++) a[i] = norm(l === 'en' ? flat[i].replace(/\{([^|}]*)\|[\d.]+\}/g, '$1') : flat[i]); if (i < TOTAL) idle(step); else if (!NORMC[l]) NORMC[l] = a; };
+  const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 30)); idle(step);
+}
+/* web/PWA: once the app is up, fetch every data file so the service worker can serve the whole Bible offline */
+if (WEB && 'serviceWorker' in navigator && location.protocol === 'https:' && !(navigator.connection && navigator.connection.saveData)) setTimeout(() => {
+  const files = ['en_kjv.js', 'xref.js', 'strongs.js', 'strongs_ro.js', 'people.js', 'geo.js', 'chron.js', 'chron_en.js', 'nave.js', 'align.js', 'dict.js', 'dict_ro.js', 'lex_ext.js', 'lex_ext_ro.js', 'v_btf.js', 'v_lsb.js', 'v_web.js', 'v_bsb.js'].concat(Array.from({ length: 66 }, (_, i) => 'il' + i + '.js'));
+  let k = 0; const next = () => { if (k >= files.length) return; const f = files[k++]; caches.match(f, { ignoreSearch: true }).then(hit => hit ? next() : fetch(f).then(() => setTimeout(next, 400), () => setTimeout(next, 3000))).catch(() => setTimeout(next, 3000)); };
+  if (navigator.serviceWorker.controller) next(); else navigator.serviceWorker.ready.then(() => setTimeout(next, 3000));
+}, 8000);
+{ const wrap = (f, ch) => function () { const r = f.apply(this, arguments); try { subTour(ch); } catch (e) {} return r; };
+  wordTap = wrap(wordTap, 'orig'); openWord = wrap(openWord, 'orig'); openPerson = wrap(openPerson, 'ppl'); openMap = wrap(openMap, 'ppl');
+  openSearch = wrap(openSearch, 'search'); openStudy = wrap(openStudy, 'study'); openChron = wrap(openChron, 'more'); openPlans = wrap(openPlans, 'more'); }
+window.__t = { roNames, coachStart, coachGo, coachStop, COACH, openSearch, openVerseMore, openSettings, openGuide, rc: () => readCount, ttsStart, openVersions, curVer, alignRo, loadAlign, openNave, openGodNames, loadNave, openDict, openDictSearch, dMatch, dVerse, loadDict, openChron, crZoomTo, openPerson, openMap, loadGeo, placesInChapter, loadPeople, openCtx, placeCard, stNavGo: g => { STUDY.g = g; STUDY.sel = []; stRenderBible(); }, G, stStrongPv, openWord, openStudy, closeStudy, stInsert, closeSheet, closePlans, openPlanDetail, openVerse, openWord, requestA11y }; window.__dbg = () => ({ mode, fy: FY.i, n: FY.items.length, pl: PL.i, wl: wheelLock - Date.now() }); syncGate(); try { A && A.ready && A.ready(); } catch (e) {}
 setTimeout(() => loadLex(), 2500);
 })();
 
