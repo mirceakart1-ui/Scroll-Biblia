@@ -1095,3 +1095,16 @@ html.day #coach .ccard{background:#fffdf7;color:#1c1a22}
 #coach .cc-btns .cc-nx{background:#ffd166;color:#1a1720;border:0;font-weight:600}
 #gdTour{width:100%;margin-bottom:10px}
 .qmore{width:100%;margin:10px 0 4px}
+.pos-v{opacity:.5;font-weight:400;font-size:.88em;margin-left:4px}
+.il{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 16px;margin:12px 0 6px;padding:10px 6px;max-height:42vh;overflow-y:auto;border-radius:14px;background:rgba(0,0,0,.14);scrollbar-width:none}
+.il::-webkit-scrollbar{display:none}
+html.day .il{background:rgba(255,255,255,.45)}
+.il-w{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:42px;max-width:120px;cursor:pointer;border-radius:8px;padding:2px 3px}
+.il-w:active{background:rgba(255,209,102,.25)}
+.il-w b{font-size:calc(22px * var(--fsx,1));font-weight:500;line-height:1.35;font-family:"Noto Serif Hebrew","SBL Hebrew","Times New Roman",serif}
+.il-w b:not(.heb){font-family:"Noto Serif","Gentium Plus","Times New Roman",serif;font-size:calc(20px * var(--fsx,1))}
+.il-w i{font-size:12px;opacity:.7;margin-top:2px;direction:ltr}
+.il-w span{font-size:13px;line-height:1.2;margin-top:2px;direction:ltr;opacity:.95}
+.il-ld{font-size:13px;opacity:.7;direction:ltr}
+.lang.ilb{font-size:13px;letter-spacing:-.5px;font-family:"Times New Roman",serif}
+[data-act=il].on .lang{background:#ffd166;color:#1a1720}
