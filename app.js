@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.17';
+const APP_VER = '9.18';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -706,7 +706,7 @@ function fillCard(el, it) {
   h += '<div class="ref">' + esc(label(g, main)) + ' <small class="vab">' + verAbbr(main, g) + '</small>' + (S.lang === 'both' ? ' · ' + esc(label(g, SEC)) + ' <small class="vab">' + verAbbr(SEC, g) + '</small>' : '') + '</div>';
   if (mode === 'read' || mode === T('plan')) { const r = ref(g); h += L('<div class="pos">Versetul ', '<div class="pos">Verse ') + (r.v + 1) + L(' din ', ' of ') + VC[r.b][r.c] + '</div>'; }
   const nx = xrefs(g).length;
-  h += '<div class="chips"><button class="chip more" data-vm="' + g + '">⋯ ' + L('Mai mult', 'More') + '<small> · ' + L('persoane, locuri, traduceri', 'people, places, translations') + (nx ? ', ' + L('trimiteri', 'references') + ' ' + nx : '') + '</small></button></div>';
+  h += '<div class="chips"><button class="chip more" data-vm="' + g + '" aria-label="' + L('Mai mult: persoane, locuri, traduceri, trimiteri', 'More: people, places, translations, references') + '"><span>⋯ ' + L('Mai mult', 'More') + '</span></button></div>';
   el.querySelector('.content').innerHTML = h; if (S.il) ilFill(el.querySelector('.il'), g);
   const langLbl = S.lang === 'ro' ? 'RO' : S.lang === 'en' ? 'EN' : 'RO+EN';
   const TT = TOPICS.find(t => t[0] === S.topic);
