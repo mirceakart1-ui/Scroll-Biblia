@@ -1226,3 +1226,5 @@ html.tab.vsh .content::before{left:-6%;right:-6%}
 html.day .mt-svg{opacity:.6}
 html.day .mt-svg .m3{fill-opacity:.45}
 html.day .mt-svg .mist{opacity:2}
+html.day .mt-svg .nt{fill-opacity:.12}
+.mt-svg .stars .tw{animation:twk 3.2s ease-in-out infinite}
