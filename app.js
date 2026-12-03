@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.19';
+const APP_VER = '9.20';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -709,14 +709,30 @@ function bgLayers(st, p, seed) {
     return '<svg class="du-svg" viewBox="0 0 100 180" preserveAspectRatio="none"><defs><radialGradient id="' + id + '"><stop offset="0" stop-color="' + p[3] + '" stop-opacity=".75"/><stop offset=".45" stop-color="' + p[3] + '" stop-opacity=".22"/><stop offset="1" stop-color="' + p[3] + '" stop-opacity="0"/></radialGradient></defs><ellipse cx="' + sx.toFixed(0) + '" cy="52" rx="34" ry="19" fill="url(#' + id + ')"/>' + w + '</svg>';
   }
   if (st === 'mount') {
-    /* 4 mountain ranges (midpoint displacement), farther = paler, with mist between them and a low sun/moon */
+    /* 4 mountain ranges (midpoint displacement), farther = paler, mist between them.
+       Sun and moon follow a day cycle across consecutive verses: 12 verses the sun rises left → sets right, then 12 the moon does the same */
     const ridge = (base, amp) => { const n = 32, h = new Array(n + 1); h[0] = base - R() * amp; h[n] = base - R() * amp; let step = n, a = amp;
       while (step > 1) { const hf = step / 2; for (let i = hf; i < n; i += step) h[i] = (h[i - hf] + h[i + hf]) / 2 - (R() - .35) * a; a *= .58; step = hf; }
       return 'M0,180 ' + h.map((y, i) => 'L' + (i * 100 / n).toFixed(1) + ',' + Math.max(18, y).toFixed(1)).join(' ') + ' L100,180 Z'; };
-    const sx = (15 + R() * 70).toFixed(0); let m = '';
-    const L4 = [[88, 46, p[2], .30], [104, 38, p[3], .38], [122, 30, p[2], .55], [142, 24, p[1], .92]];
+    const ph = ((seed % 24) + 24) % 24, sun = ph < 12, t = ((ph % 12) + .5) / 12;
+    const cx = 6 + t * 88, cy = 104 - Math.sin(Math.PI * t) * 72, low = Math.sin(Math.PI * t) < .45;
+    let sky = '';
+    if (sun) {
+      const glow = low ? '#ffb070' : '#fff3d6';
+      sky = '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="' + (low ? 40 : 26) + '" ry="' + (low ? 20 : 14) + '" fill="url(#' + id + ')"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.4" fill="' + (low ? '#ffd2a0' : '#fff6e0') + '" fill-opacity=".9"/>';
+      if (low) sky = '<rect width="100" height="180" fill="url(#' + id + 'w)"/>' + sky;
+      sky = sky.replace('url(#' + id + ')', 'url(#' + id + ')').replace('#fff3d6', glow);
+    } else {
+      let stars = ''; for (let k = 0; k < 34; k++) stars += '<circle cx="' + (R() * 100).toFixed(1) + '" cy="' + (R() * 78).toFixed(1) + '" r="' + (.12 + R() * .3).toFixed(2) + '" fill="#fff" fill-opacity="' + (.3 + R() * .6).toFixed(2) + '"' + (R() < .2 ? ' class="tw" style="animation-delay:' + (R() * 4).toFixed(1) + 's"' : '') + '/>';
+      sky = '<rect class="nt" width="100" height="180" fill="#050a1e" fill-opacity=".28"/><g class="stars">' + stars + '</g><ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="18" ry="10" fill="url(#' + id + 'm)"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="2.6" fill="#eef1ff" fill-opacity=".92"/><circle cx="' + (cx + 1.1).toFixed(1) + '" cy="' + (cy - .5).toFixed(1) + '" r="2.3" fill="#0b1030" fill-opacity=".35"/>';
+    }
+    let m = ''; const L4 = [[88, 46, p[2], .30], [104, 38, p[3], .38], [122, 30, p[2], .55], [142, 24, p[1], .92]];
     L4.forEach(([b, a, c, o], k) => { m += '<path class="mt m' + k + '" d="' + ridge(b, a) + '" fill="' + c + '" fill-opacity="' + o + '"/>'; if (k < 3) m += '<rect class="mist" x="0" y="' + (b + 8) + '" width="100" height="26" fill="url(#' + id + 'f)"/>'; });
-    return '<svg class="mt-svg" viewBox="0 0 100 180" preserveAspectRatio="none"><defs><radialGradient id="' + id + '"><stop offset="0" stop-color="#fff3d6" stop-opacity=".9"/><stop offset=".25" stop-color="#fff3d6" stop-opacity=".35"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient><linearGradient id="' + id + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><ellipse cx="' + sx + '" cy="62" rx="26" ry="14" fill="url(#' + id + ')"/><circle cx="' + sx + '" cy="62" r="3.2" fill="#fff6e0" fill-opacity=".85"/>' + m + '</svg>';
+    return '<svg class="mt-svg ' + (sun ? 'sun' : 'moon') + '" viewBox="0 0 100 180" preserveAspectRatio="none"><defs>' +
+      '<radialGradient id="' + id + '"><stop offset="0" stop-color="' + (sun && low ? '#ffb070' : '#fff3d6') + '" stop-opacity=".9"/><stop offset=".25" stop-color="' + (sun && low ? '#ff9a5a' : '#fff3d6') + '" stop-opacity=".38"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + id + 'm"><stop offset="0" stop-color="#c9d4ff" stop-opacity=".55"/><stop offset="1" stop-color="#c9d4ff" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="' + id + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0"/><stop offset=".55" stop-color="#ff8a4c" stop-opacity=".22"/><stop offset=".75" stop-color="#ffb070" stop-opacity=".12"/><stop offset="1" stop-color="#ff8a4c" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="' + id + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' + sky + m + '</svg>';
   }
   if (st === 'sky') {
     let st2 = '', cl = '';
@@ -4008,7 +4024,7 @@ if (WEB && 'serviceWorker' in navigator && location.protocol === 'https:' && !(n
 { const wrap = (f, ch) => function () { const r = f.apply(this, arguments); try { subTour(ch); } catch (e) {} return r; };
   wordTap = wrap(wordTap, 'orig'); openWord = wrap(openWord, 'orig'); openPerson = wrap(openPerson, 'ppl'); openMap = wrap(openMap, 'ppl');
   openSearch = wrap(openSearch, 'search'); openStudy = wrap(openStudy, 'study'); openChron = wrap(openChron, 'more'); openPlans = wrap(openPlans, 'more'); }
-window.__t = { roNames, coachStart, coachGo, coachStop, COACH, openSearch, openVerseMore, openSettings, openGuide, rc: () => readCount, ttsStart, openVersions, curVer, alignRo, loadAlign, openNave, openGodNames, loadNave, openDict, openDictSearch, dMatch, dVerse, loadDict, openChron, crZoomTo, openPerson, openMap, loadGeo, placesInChapter, loadPeople, openCtx, placeCard, stNavGo: g => { STUDY.g = g; STUDY.sel = []; stRenderBible(); }, G, stStrongPv, openWord, openStudy, closeStudy, stInsert, closeSheet, closePlans, openPlanDetail, openVerse, openWord, requestA11y }; window.__dbg = () => ({ mode, fy: FY.i, n: FY.items.length, pl: PL.i, wl: wheelLock - Date.now() }); syncGate(); try { A && A.ready && A.ready(); } catch (e) {}
+window.__t = { roNames, bgLayers, PAL, coachStart, coachGo, coachStop, COACH, openSearch, openVerseMore, openSettings, openGuide, rc: () => readCount, ttsStart, openVersions, curVer, alignRo, loadAlign, openNave, openGodNames, loadNave, openDict, openDictSearch, dMatch, dVerse, loadDict, openChron, crZoomTo, openPerson, openMap, loadGeo, placesInChapter, loadPeople, openCtx, placeCard, stNavGo: g => { STUDY.g = g; STUDY.sel = []; stRenderBible(); }, G, stStrongPv, openWord, openStudy, closeStudy, stInsert, closeSheet, closePlans, openPlanDetail, openVerse, openWord, requestA11y }; window.__dbg = () => ({ mode, fy: FY.i, n: FY.items.length, pl: PL.i, wl: wheelLock - Date.now() }); syncGate(); try { A && A.ready && A.ready(); } catch (e) {}
 setTimeout(() => loadLex(), 2500);
 })();
 
