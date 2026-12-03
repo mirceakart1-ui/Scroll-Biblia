@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.27';
+const APP_VER = '9.28';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -973,6 +973,7 @@ function wordTap(t) {
   const w = t.closest && t.closest('.w'); if (!w) return;
   w.classList.add('tap'); setTimeout(() => w.classList.remove('tap'), 400);
   const g = curG();
+  { const ro = S.lang === 'ro' || (S.lang === 'both' && !w.closest('.verse2')) || /[ăâîșşțţ]/i.test(w.textContent); DEX_W = ro ? { w: dexWord(w.textContent), el: w, at: Date.now() } : null; }
   const code = w.dataset.s ? (w.dataset.s.split(' ').filter(x => x !== 'H853')[0] || w.dataset.s.split(' ')[0]) : null;
   loadDict(err => loadNave(() => loadLex(() => loadAlign(() => {
     const oc = code || (/^[A-Za-z’'\-]+$/.test(w.textContent) && S.lang !== 'ro' && curVer('en') !== 'kjv' ? enAlign(g, w.textContent) : null) || alignRo(g, w.textContent, w);
@@ -1873,7 +1874,46 @@ function extSources(code) {
     (!UI_EN && (window.LEX_EXT_RO || {})[code] ? '<p><small>' + L('Traducerea în română a articolului e făcută pentru această aplicație; pentru citare folosește originalul.', 'The Romanian translation was made for this app; cite the original.') + '</small></p>' : '') + '</div>';
 }
 /* one small popover for footnotes and Strong superscripts */
+/* ---------- DEX online (dexonline.ro): definitions of the Romanian word that was tapped ---------- */
+let DEX_W = null;
+const HTTP_CB = {};
+window.__httpCb = (id, code, body) => { const f = HTTP_CB[id]; delete HTTP_CB[id]; if (f) f(code, body); };
+function httpGet(url, cb) {
+  if (A && A.httpGet) { const id = 'h' + Date.now() + Math.random().toString(36).slice(2, 6); HTTP_CB[id] = cb; setTimeout(() => { if (HTTP_CB[id]) { delete HTTP_CB[id]; cb(-1, ''); } }, 20000); A.httpGet(url, id); return; }
+  const ac = window.AbortController ? new AbortController() : null; const to = setTimeout(() => ac && ac.abort(), 15000);
+  fetch(url, ac ? { signal: ac.signal } : {}).then(r => r.text().then(t => { clearTimeout(to); cb(r.status, t); })).catch(() => { clearTimeout(to); cb(-1, ''); });
+}
+function dexClean(html) {
+  const t = document.createElement('template'); t.innerHTML = String(html || '');
+  const ok = /^(B|I|EM|STRONG|SUP|SUB|SPAN|ABBR|BR|SMALL)$/;
+  (function walk(n) { [...n.childNodes].forEach(c => { if (c.nodeType === 1) { if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|SVG|MATH)$/i.test(c.tagName)) { c.remove(); return; } if (!ok.test(c.tagName)) { c.replaceWith(...c.childNodes); walk(n); return; } const ti = c.getAttribute('title'); [...c.attributes].forEach(a => c.removeAttribute(a.name)); if (ti && c.tagName === 'ABBR') c.setAttribute('title', ti); walk(c); } }); })(t.content);
+  return t.innerHTML;
+}
+const dexWord = w => String(w || '').replace(/[^\p{L}\-]/gu, '').replace(/ş/g, 'ș').replace(/Ş/g, 'Ș').replace(/ţ/g, 'ț').replace(/Ţ/g, 'Ț').toLowerCase();
+function openDex(word) {
+  word = dexWord(word); if (!word) return; DEX_W = null;
+  const page = 'https://dexonline.ro/definitie/' + encodeURIComponent(word);
+  openSheet('DEX · ' + word, '<div id="dexBox"><div class="hint">' + L('Caut pe dexonline.ro…', 'Searching dexonline.ro…') + '</div></div>', body => {
+    body.addEventListener('click', e => { const a = e.target.closest('[data-dexurl]'); if (a) { e.preventDefault(); openUrl(a.dataset.dexurl); } });
+    httpGet(page + '/json', (code, txt) => {
+      const box = body.querySelector('#dexBox'); if (!box || !box.isConnected) return;
+      let d = null; try { d = JSON.parse(txt); } catch (e) {}
+      const defs = d && Array.isArray(d.definitions) ? d.definitions : [];
+      const link = '<button class="btn ghost" data-dexurl="' + page + '">' + L('Deschide pe dexonline.ro', 'Open on dexonline.ro') + ' ›</button>';
+      if (code < 0 && !defs.length) { box.innerHTML = '<div class="empty">' + L('Nu am putut încărca definițiile de pe dexonline.ro. Verifică conexiunea la internet sau deschide pagina direct.', 'Could not load the definitions from dexonline.ro. Check the internet connection or open the page directly.') + '</div>' + link; return; }
+      if (!defs.length) { box.innerHTML = '<div class="empty">' + L('Nicio definiție pentru „', 'No definition for “') + esc(word) + L('”.', '”.') + '</div>' + link; return; }
+      const top = defs.slice(0, 14);
+      box.innerHTML = top.map(x => '<div class="dex-d"><div class="dex-s">' + esc(x.sourceName || '') + '</div><div class="dex-t" lang="ro">' + dexClean(x.htmlRep || esc(x.internalRep || '')) + '</div></div>').join('') +
+        (defs.length > top.length ? '<p class="hint">' + L('Încă ' + (defs.length - top.length) + ' definiții pe site.', (defs.length - top.length) + ' more definitions on the site.') + '</p>' : '') + link +
+        '<small class="dsrc">' + L('Definiții din dicționarele publicate pe dexonline.ro; fiecare are sursa trecută deasupra.', 'Definitions from the dictionaries published on dexonline.ro; each shows its source above it.') + '</small>';
+    });
+  }, true);
+}
 function fnPop(anchor, html, bind) {
+  if (DEX_W && Date.now() - DEX_W.at < 4000 && DEX_W.el === anchor && DEX_W.w) { const dw = DEX_W.w; html += '<button class="fn-more dexb" data-dex>📖 DEX · „' + esc(dw) + '” ›</button>'; const b0 = bind; bind = p => { b0 && b0(p); const x = p.querySelector('[data-dex]'); if (x) x.onclick = () => { p.remove(); openDex(dw); }; }; }
+  return fnPop0(anchor, html, bind);
+}
+function fnPop0(anchor, html, bind) {
   let p = document.getElementById('fnPop'); if (p) p.remove();
   p = document.createElement('div'); p.id = 'fnPop'; p.className = 'fn-pop'; p.innerHTML = html; document.body.appendChild(p);
   const r = anchor.getBoundingClientRect(), w = Math.min(340, innerWidth - 20);
@@ -3467,6 +3507,7 @@ function stRenderBible() {
     const pm = e.target.closest('.pp-mini[data-p]'); if (pm) { e.stopPropagation(); openPerson(+pm.dataset.p); return; }
     const ac = e.target.closest('[data-va]'); if (ac) {
       e.stopPropagation(); const g = +ac.dataset.g, k = ac.dataset.va, bar = ac.closest('.sva'); hap(0);
+      if (k === 'd') { const old = bar.querySelector('.dexw'); if (old) { old.remove(); return; } const ws = [...new Set((txt(g, 'ro').match(/[\p{L}\-]{3,}/gu) || []).map(dexWord))]; const d = document.createElement('div'); d.className = 'dexw'; d.innerHTML = '<div class="hint">' + L('Alege cuvântul:', 'Pick the word:') + '</div>' + ws.map(w => '<button class="chip" data-dexw="' + esc(w) + '">' + esc(w) + '</button>').join(''); d.querySelectorAll('[data-dexw]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openDex(b.dataset.dexw); }); bar.appendChild(d); return; }
       if (k === 'w') stWords(g, bar); else if (k === 'x') stXrefs(g, bar); else if (k === 'p') stPeople(g, bar); else if (k === 'm') { const rv = ref(g); openMap(placesInVerse(g), L('Locuri · ', 'Places · ') + label(g, l), [rv.b, rv.c, pEncG(g)]); }
       else { stInsert({ type: 'v', gs: STUDY.sel.includes(g) && STUDY.sel.length > 1 ? STUDY.sel.slice() : [g] }); STUDY.sel = []; stMarkSel(); stShowBar(null); }
       return;
@@ -3486,6 +3527,7 @@ function stShowBar(row) {
     (nx ? '<button data-va="x" data-g="' + g + '">' + I.link + L('Trimiteri', 'Cross-refs') + ' <small>' + nx + '</small></button>' : '') +
     (window.GEO && placesInVerse(g).length ? '<button data-va="m" data-g="' + g + '"><b>📍</b>' + L('Hartă', 'Map') + ' <small>' + placesInVerse(g).length + '</small></button>' : '') +
     (window.PEOPLE && peopleInVerse(g).length ? '<button data-va="p" data-g="' + g + '"><b>👤</b>' + L('Persoane', 'People') + ' <small>' + peopleInVerse(g).length + '</small></button>' : '') +
+    (stLang() === 'ro' ? '<button data-va="d" data-g="' + g + '"><b>📖</b>DEX</button>' : '') +
     '<button data-va="a" data-g="' + g + '" class="pri">' + I.plus + L('În foaie', 'To sheet') + '</button>';
   row.after(bar);
   if (!window.PEOPLE) loadPeople(() => { if (bar.isConnected) stShowBar(row); });

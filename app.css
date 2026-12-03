@@ -1263,3 +1263,13 @@ html.day .card[data-bg=mount] .verse,html.day .card[data-bg=ocean] .verse,html.d
 .card[data-bg=mount] .pos,.card[data-bg=ocean] .pos{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
 html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref,html.day .card[data-bg=mount] .pos,html.day .card[data-bg=ocean] .pos{background:rgba(255,253,247,.62);box-shadow:0 0 14px 9px rgba(255,253,247,.62)}
 #skym{flex-wrap:wrap}
+/* DEX online */
+.dex-d{padding:10px 0;border-bottom:1px solid rgba(127,127,127,.18)}
+.dex-s{font-size:12px;font-weight:600;letter-spacing:.3px;opacity:.6;margin-bottom:4px}
+.dex-t{font-size:calc(15px * var(--fs,1));line-height:1.5}
+.dex-t abbr{text-decoration:none;border-bottom:1px dotted currentColor}
+.fn-more.dexb{font-weight:600}
+.dexw{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;width:100%}
+.dexw .hint{width:100%;margin:0}
+.dexw .chip{padding:6px 10px;border-radius:14px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font-size:14px;min-height:36px}
+#dexBox .btn{display:flex;justify-content:center;width:100%;margin:14px 0 8px}#dexBox .dsrc{display:block;opacity:.6;font-size:12px}
