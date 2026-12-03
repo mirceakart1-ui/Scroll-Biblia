@@ -1247,3 +1247,6 @@ html.day .card[data-bg=mount] .bgx svg,html.day .card[data-bg=ocean] .bgx svg{op
 .card[data-bg=mount] .verse,.card[data-bg=ocean] .verse,.card[data-bg=mount] .verse2,.card[data-bg=ocean] .verse2,.card[data-bg=mount] .ref,.card[data-bg=ocean] .ref{text-shadow:0 1px 2px rgba(0,0,0,.7),0 0 10px rgba(0,0,0,.65),0 0 22px rgba(0,0,0,.55),0 0 38px rgba(0,0,0,.45)}
 html.day .card[data-bg=mount] .verse,html.day .card[data-bg=ocean] .verse,html.day .card[data-bg=mount] .verse2,html.day .card[data-bg=ocean] .verse2,html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref{text-shadow:0 0 2px rgba(255,255,255,.95),0 0 10px rgba(255,253,247,.95),0 0 22px rgba(255,253,247,.85),0 0 38px rgba(255,253,247,.7)}
 .card[data-bg=mount] .content::before,.card[data-bg=ocean] .content::before{display:none}
+/* 9.24: Mountains & Ocean even paler */
+.card[data-bg=mount] .bgx svg,.card[data-bg=ocean] .bgx svg{opacity:.5}
+html.day .card[data-bg=mount] .bgx svg,html.day .card[data-bg=ocean] .bgx svg{opacity:.3}
