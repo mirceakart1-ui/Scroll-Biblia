@@ -1250,3 +1250,15 @@ html.day .card[data-bg=mount] .verse,html.day .card[data-bg=ocean] .verse,html.d
 /* 9.24: Mountains & Ocean even paler */
 .card[data-bg=mount] .bgx svg,.card[data-bg=ocean] .bgx svg{opacity:.5}
 html.day .card[data-bg=mount] .bgx svg,html.day .card[data-bg=ocean] .bgx svg{opacity:.3}
+/* 9.25: Mountains & Ocean – soft rectangular shade under the verse, a smaller one under the reference and one under “More” */
+.card[data-bg=mount] .verse,.card[data-bg=ocean] .verse,.card[data-bg=mount] .verse2,.card[data-bg=ocean] .verse2{background:rgba(6,10,20,.34);box-shadow:0 0 26px 14px rgba(6,10,20,.34);border-radius:16px;padding:6px 10px;margin-left:-10px;margin-right:-10px}
+.card[data-bg=mount] .ref,.card[data-bg=ocean] .ref{width:fit-content;max-width:100%;background:rgba(6,10,20,.3);box-shadow:0 0 14px 8px rgba(6,10,20,.3);border-radius:12px;padding:2px 8px;margin-left:-8px}
+.card[data-bg=mount] .chip.more span,.card[data-bg=ocean] .chip.more span{background:rgba(6,10,20,.32);box-shadow:0 0 12px 7px rgba(6,10,20,.3)}
+.card[data-bg=mount] .verse,.card[data-bg=ocean] .verse,.card[data-bg=mount] .verse2,.card[data-bg=ocean] .verse2,.card[data-bg=mount] .ref,.card[data-bg=ocean] .ref{text-shadow:0 1px 2px rgba(0,0,0,.6)}
+html.day .card[data-bg=mount] .verse,html.day .card[data-bg=ocean] .verse,html.day .card[data-bg=mount] .verse2,html.day .card[data-bg=ocean] .verse2{background:rgba(255,253,247,.55);box-shadow:0 0 26px 14px rgba(255,253,247,.55)}
+html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref{background:rgba(255,253,247,.5);box-shadow:0 0 14px 8px rgba(255,253,247,.5)}
+html.day .card[data-bg=mount] .chip.more span,html.day .card[data-bg=ocean] .chip.more span{background:rgba(255,253,247,.55);box-shadow:0 0 12px 7px rgba(255,253,247,.5)}
+html.day .card[data-bg=mount] .verse,html.day .card[data-bg=ocean] .verse,html.day .card[data-bg=mount] .verse2,html.day .card[data-bg=ocean] .verse2,html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref{text-shadow:0 0 2px rgba(255,255,255,.9)}
+.card[data-bg=mount] .ref,.card[data-bg=ocean] .ref,.card[data-bg=mount] .pos,.card[data-bg=ocean] .pos{width:fit-content;max-width:100%;background:rgba(6,10,20,.44);box-shadow:0 0 14px 9px rgba(6,10,20,.44);border-radius:12px;padding:2px 8px;margin-left:-8px}
+.card[data-bg=mount] .pos,.card[data-bg=ocean] .pos{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
+html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref,html.day .card[data-bg=mount] .pos,html.day .card[data-bg=ocean] .pos{background:rgba(255,253,247,.62);box-shadow:0 0 14px 9px rgba(255,253,247,.62)}
