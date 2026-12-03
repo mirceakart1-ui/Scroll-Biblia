@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.26';
+const APP_VER = '9.27';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -727,7 +727,7 @@ function bgLayers(st, p, seed) {
   }
   /* sun and moon walk across the sky verse after verse: 12 verses the sun rises left → sets right, then 12 the moon (above the text) */
   const sky = (hz, top) => {
-    let sun, t; if (S.skyMode === 'real') { const k = realSky(); sun = k.sun; t = Math.max(.02, Math.min(.98, k.t)); } else { const ph = ((seed % 24) + 24) % 24; sun = ph < 12; t = ((ph % 12) + .5) / 12; } const e = Math.sin(Math.PI * t);
+    let sun, t; if (S.skyMode === 'real') { const k = realSky(); sun = k.sun; t = Math.max(.02, Math.min(.98, k.t)); } else { const ph = S.skyMode === 'rand' ? Math.floor(bgRng(seed * 31 + 7)() * 24) : ((seed % 24) + 24) % 24; sun = ph < 12; t = ((ph % 12) + .5) / 12; } const e = Math.sin(Math.PI * t);
     const cx = 6 + t * 88, cy = hz - e * (hz - top), low = e < .45;
     const defs = '<radialGradient id="' + id + 'g"><stop offset="0" stop-color="' + (sun ? (low ? '#ffb070' : '#fff3d6') : '#c9d4ff') + '" stop-opacity="' + (sun ? .9 : .55) + '"/><stop offset=".25" stop-color="' + (sun ? (low ? '#ff9a5a' : '#fff3d6') : '#c9d4ff') + '" stop-opacity="' + (sun ? .38 : .2) + '"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient>' +
       '<linearGradient id="' + id + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0"/><stop offset="' + (hz / 180 * .9).toFixed(2) + '" stop-color="#ff8a4c" stop-opacity=".22"/><stop offset="' + (hz / 180 * 1.15).toFixed(2) + '" stop-color="#ffb070" stop-opacity=".1"/><stop offset="1" stop-color="#ff8a4c" stop-opacity="0"/></linearGradient>';
@@ -2695,7 +2695,7 @@ function openSettings() {
   const h = '<div class="sec">' + L('Citire', 'Reading') + '</div>' +
     '<div class="row"><span>' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</span>' + seg('lang', [['ro', L('Română', 'Romanian')], ['en', 'English'], ['both', L('Ambele', 'Both')]]) + '</div>' +
     '<div class="row bgrow"><span>' + L('Fundal', 'Background') + '</span><div class="bgtiles" role="radiogroup" aria-label="' + L('Fundal', 'Background') + '">' + BGS.map(([k, t], i) => { const pp = PAL[(i * 5 + 3) % PAL.length]; return '<button class="bgtile' + (bgStyle() === k ? ' on' : '') + '" data-bgs="' + k + '" role="radio" aria-checked="' + (bgStyle() === k) + '"><span class="card mini" data-bg="' + k + '" style="--c1:' + pp[0] + ';--c2:' + pp[1] + ';--c3:' + pp[2] + ';--c4:' + pp[3] + '"><span class="blob a"></span><span class="blob b"></span><span class="bgx">' + bgLayers(k, pp, 900 + i) + '</span></span><small>' + t + '</small></button>'; }).join('') + '</div></div>' +
-    '<div class="row"><span>' + L('Soarele și luna (Munți, Ocean)', 'Sun and moon (Mountains, Ocean)') + '</span><div class="seg" id="skym">' + [['verse', L('Verset cu verset', 'Verse by verse')], ['real', L('După ora reală', 'Real time')]].map(([k, t]) => '<button data-sky="' + k + '" class="' + ((S.skyMode || 'verse') === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
+    '<div class="row"><span>' + L('Soarele și luna (Munți, Ocean)', 'Sun and moon (Mountains, Ocean)') + '</span><div class="seg" id="skym">' + [['real', L('Real', 'Real')], ['rand', L('Aleatoriu', 'Random')], ['verse', L('Cronologic', 'In order')]].map(([k, t]) => '<button data-sky="' + k + '" class="' + ((S.skyMode || 'verse') === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     '<div class="row"><span>' + L('Aspect', 'Appearance') + '</span><div class="seg">' + [['auto', L('Automat', 'Auto')], ['day', L('Zi', 'Day')], ['night', L('Noapte', 'Night')]].map(([v, t]) => '<button data-md="' + v + '" class="' + ((S.mode || 'auto') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     '<div class="row"><span>' + L('Mărimea versetului', 'Verse size') + ' <b id="vfsV">' + Math.round((S.vfs || 1) * 100) + '%</b></span><input type="range" id="vfs" min="0.7" max="1.8" step="0.05" value="' + (S.vfs || 1) + '" aria-label="' + L('Mărimea versetului', 'Verse size') + '"></div>' +
     '<div class="row"><span>' + L('Distanța textului de margini', 'Text distance from edges') + ' <b id="vmV">' + vmLabel() + '</b></span><input type="range" id="vm" min="-46" max="40" step="2" value="' + (S.vm || 0) + '" aria-label="' + L('Distanța textului de margini', 'Text distance from edges') + '"></div>' +

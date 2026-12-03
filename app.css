@@ -1262,3 +1262,4 @@ html.day .card[data-bg=mount] .verse,html.day .card[data-bg=ocean] .verse,html.d
 .card[data-bg=mount] .ref,.card[data-bg=ocean] .ref,.card[data-bg=mount] .pos,.card[data-bg=ocean] .pos{width:fit-content;max-width:100%;background:rgba(6,10,20,.44);box-shadow:0 0 14px 9px rgba(6,10,20,.44);border-radius:12px;padding:2px 8px;margin-left:-8px}
 .card[data-bg=mount] .pos,.card[data-bg=ocean] .pos{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
 html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref,html.day .card[data-bg=mount] .pos,html.day .card[data-bg=ocean] .pos{background:rgba(255,253,247,.62);box-shadow:0 0 14px 9px rgba(255,253,247,.62)}
+#skym{flex-wrap:wrap}
