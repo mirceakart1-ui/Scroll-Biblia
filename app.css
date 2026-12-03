@@ -1279,3 +1279,7 @@ html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref,html.day .
 .dex-in .dex-t{font-size:14px;line-height:1.45}
 .dex-in .fn-more{margin-top:4px}
 .fn-more.dexb.on{opacity:.7}
+/* 9.30: keep the heavy background layers on their own GPU layers so a text change (Plan ↔ Read) does not repaint them */
+.card .blob,.card .bgx{will-change:transform;transform:translateZ(0);backface-visibility:hidden}
+.card{contain:layout paint;isolation:isolate}
+.card .content{contain:layout style}

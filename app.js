@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.29';
+const APP_VER = '9.30';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -135,7 +135,10 @@ idb(db => {
     rq.onerror = () => { NDB.fallback = true; NDB.ready = true; };
   } catch (e) { NDB.fallback = true; NDB.ready = true; }
 });
-function persist() { clearTimeout(saveT); saveT = setTimeout(saveState, 250); }
+function persist() { clearTimeout(saveT); saveT = setTimeout(() => { saveT = 0; (window.requestIdleCallback || (f => setTimeout(f, 1)))(saveState, { timeout: 2500 }); }, 900); }
+function flushSave() { if (saveT) { clearTimeout(saveT); saveT = 0; saveState(); } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+window.addEventListener('pagehide', flushSave);
 
 const pad = n => (n < 10 ? '0' : '') + n;
 const dayKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
