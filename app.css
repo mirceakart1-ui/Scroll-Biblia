@@ -1283,3 +1283,7 @@ html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref,html.day .
 .card .blob,.card .bgx{will-change:transform;transform:translateZ(0);backface-visibility:hidden}
 .card{contain:layout paint;isolation:isolate}
 .card .content{contain:layout style}
+/* 9.31: the pale scene stays only on Mountains at night; Ocean (day + night) and Mountains by day are shown at full strength */
+.card[data-bg=ocean] .bgx svg,html.day .card[data-bg=ocean] .bgx svg,html.day .oc-svg,html.day .card[data-bg=mount] .bgx svg{opacity:1}
+html:not(.day) .card[data-bg=mount] .bgx svg{opacity:.5}
+.gl-svg,html.day .gl-svg{opacity:1}
