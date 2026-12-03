@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.30';
+const APP_VER = '9.31';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
