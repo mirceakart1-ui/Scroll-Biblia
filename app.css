@@ -1228,3 +1228,13 @@ html.day .mt-svg .m3{fill-opacity:.45}
 html.day .mt-svg .mist{opacity:2}
 html.day .mt-svg .nt{fill-opacity:.12}
 .mt-svg .stars .tw{animation:twk 3.2s ease-in-out infinite}
+/* ocean */
+.card[data-bg=ocean] .blob.b{display:none}
+.oc-svg .wv{animation:wvMove 20s linear infinite}
+@keyframes wvMove{from{transform:translateX(0)}to{transform:translateX(-100px)}}
+.oc-svg .gl1{animation:twk 2.6s ease-in-out infinite}.oc-svg .gl2{animation:twk 3.4s ease-in-out infinite .8s}
+.oc-svg .tw{animation:twk 3.2s ease-in-out infinite}
+html.day .oc-svg{opacity:.65}
+html.day .oc-svg .nt{fill-opacity:.12}
+@media (prefers-reduced-motion:reduce){.oc-svg .wv,.oc-svg .gl1,.oc-svg .gl2{animation:none}}
+.bgtiles{grid-template-columns:repeat(5,1fr)}
