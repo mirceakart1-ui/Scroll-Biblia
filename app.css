@@ -1151,3 +1151,9 @@ html.day .vprev{background:#f4efe6}
 .vprev .verse{margin:0;line-height:var(--lh,1.46)}
 .vprev{padding-left:max(8px,calc(30px + var(--vmL,0px)));padding-right:calc(30px + var(--vmR,0px))}
 #sheetBody .row b{font-weight:600;opacity:.7;font-size:12px;margin-left:4px}
+/* 9.18: quieter, smaller "More" under the verse, centred */
+.chips{justify-content:center}
+.chip.more{background:transparent!important;border:0!important;box-shadow:none!important;padding:0 8px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.chip.more span{display:inline-block;padding:4px 12px;border-radius:14px;font-size:12.5px;font-weight:500;letter-spacing:.2px;color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04)}
+html.day .chip.more span{color:rgba(29,26,36,.5);border-color:rgba(29,26,36,.14);background:rgba(29,26,36,.03)}
+.chip.more:active span{background:rgba(255,209,102,.2)}
