@@ -1273,3 +1273,9 @@ html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref,html.day .
 .dexw .hint{width:100%;margin:0}
 .dexw .chip{padding:6px 10px;border-radius:14px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font-size:14px;min-height:36px}
 #dexBox .btn{display:flex;justify-content:center;width:100%;margin:14px 0 8px}#dexBox .dsrc{display:block;opacity:.6;font-size:12px}
+#fnPop{max-height:calc(100vh - 20px);overflow-y:auto;overscroll-behavior:contain}
+.dex-in{margin:6px 0 2px;padding:8px 10px;border-radius:12px;background:rgba(127,127,127,.1)}
+.dex-in .dex-d{padding:6px 0}
+.dex-in .dex-t{font-size:14px;line-height:1.45}
+.dex-in .fn-more{margin-top:4px}
+.fn-more.dexb.on{opacity:.7}
