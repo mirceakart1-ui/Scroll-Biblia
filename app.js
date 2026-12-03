@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.20';
+const APP_VER = '9.21';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -685,7 +685,8 @@ const PAL = [
 const slots = [-1, 0, 1].map(() => { const el = document.createElement('div'); el.className = 'card'; el.innerHTML = '<div class="blob a"></div><div class="blob b"></div><div class="bgx"></div><div class="motif"></div><div class="content"></div><div class="actions"></div>'; feed.appendChild(el); el._key = null; return el; });
 
 /* ---------- card backgrounds: every style is built in layers from the verse's 4 palette colours ---------- */
-const BGS = [['classic', L('Clasic', 'Classic')], ['aurora', L('Aurora', 'Aurora')], ['glass', L('Vitraliu', 'Stained glass')], ['dunes', L('Dealuri', 'Hills')], ['mount', L('Munți', 'Mountains')], ['sky', L('Cer', 'Sky')], ['paper', L('Hârtie', 'Paper')], ['plain', L('Simplu', 'Plain')]];
+const BGS = [['classic', L('Clasic', 'Classic')], ['mount', L('Munți', 'Mountains')], ['ocean', L('Ocean', 'Ocean')], ['glass', L('Vitraliu', 'Stained glass')], ['plain', L('Simplu', 'Plain')]];
+const bgStyle = () => BGS.some(x => x[0] === S.bgs) ? S.bgs : 'classic';
 function bgRng(seed) { let x = (seed * 7919 + 104729) % 2147483647 || 1; return () => (x = x * 48271 % 2147483647) / 2147483647; }
 function bgLayers(st, p, seed) {
   const R = bgRng(seed + 1), id = 'b' + seed + st;
@@ -708,37 +709,37 @@ function bgLayers(st, p, seed) {
     }
     return '<svg class="du-svg" viewBox="0 0 100 180" preserveAspectRatio="none"><defs><radialGradient id="' + id + '"><stop offset="0" stop-color="' + p[3] + '" stop-opacity=".75"/><stop offset=".45" stop-color="' + p[3] + '" stop-opacity=".22"/><stop offset="1" stop-color="' + p[3] + '" stop-opacity="0"/></radialGradient></defs><ellipse cx="' + sx.toFixed(0) + '" cy="52" rx="34" ry="19" fill="url(#' + id + ')"/>' + w + '</svg>';
   }
+  /* sun and moon walk across the sky verse after verse: 12 verses the sun rises left → sets right, then 12 the moon (above the text) */
+  const sky = (hz, top) => {
+    const ph = ((seed % 24) + 24) % 24, sun = ph < 12, t = ((ph % 12) + .5) / 12, e = Math.sin(Math.PI * t);
+    const cx = 6 + t * 88, cy = hz - e * (hz - top), low = e < .45;
+    const defs = '<radialGradient id="' + id + 'g"><stop offset="0" stop-color="' + (sun ? (low ? '#ffb070' : '#fff3d6') : '#c9d4ff') + '" stop-opacity="' + (sun ? .9 : .55) + '"/><stop offset=".25" stop-color="' + (sun ? (low ? '#ff9a5a' : '#fff3d6') : '#c9d4ff') + '" stop-opacity="' + (sun ? .38 : .2) + '"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="' + id + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0"/><stop offset="' + (hz / 180 * .9).toFixed(2) + '" stop-color="#ff8a4c" stop-opacity=".22"/><stop offset="' + (hz / 180 * 1.15).toFixed(2) + '" stop-color="#ffb070" stop-opacity=".1"/><stop offset="1" stop-color="#ff8a4c" stop-opacity="0"/></linearGradient>';
+    let h = '';
+    if (sun) { if (low) h += '<rect width="100" height="180" fill="url(#' + id + 'w)"/>'; h += '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="' + (low ? 40 : 26) + '" ry="' + (low ? 20 : 14) + '" fill="url(#' + id + 'g)"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.4" fill="' + (low ? '#ffd2a0' : '#fff6e0') + '" fill-opacity=".9"/>'; }
+    else { let st2 = ''; for (let k = 0; k < 34; k++) st2 += '<circle cx="' + (R() * 100).toFixed(1) + '" cy="' + (R() * (hz - 6)).toFixed(1) + '" r="' + (.12 + R() * .3).toFixed(2) + '" fill="#fff" fill-opacity="' + (.3 + R() * .6).toFixed(2) + '"' + (R() < .2 ? ' class="tw" style="animation-delay:' + (R() * 4).toFixed(1) + 's"' : '') + '/>';
+      h += '<rect class="nt" width="100" height="180" fill="#050a1e" fill-opacity=".28"/><g class="stars">' + st2 + '</g><ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="18" ry="10" fill="url(#' + id + 'g)"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="2.6" fill="#eef1ff" fill-opacity=".92"/><circle cx="' + (cx + 1.1).toFixed(1) + '" cy="' + (cy - .5).toFixed(1) + '" r="2.3" fill="#0b1030" fill-opacity=".35"/>'; }
+    return { defs, h, sun, cx, low };
+  };
   if (st === 'mount') {
-    /* 4 mountain ranges (midpoint displacement), farther = paler, mist between them.
-       Sun and moon follow a day cycle across consecutive verses: 12 verses the sun rises left → sets right, then 12 the moon does the same */
+    /* 4 mountain ranges (midpoint displacement), farther = paler, mist between them */
     const ridge = (base, amp) => { const n = 32, h = new Array(n + 1); h[0] = base - R() * amp; h[n] = base - R() * amp; let step = n, a = amp;
       while (step > 1) { const hf = step / 2; for (let i = hf; i < n; i += step) h[i] = (h[i - hf] + h[i + hf]) / 2 - (R() - .35) * a; a *= .58; step = hf; }
-      return 'M0,180 ' + h.map((y, i) => 'L' + (i * 100 / n).toFixed(1) + ',' + Math.max(18, y).toFixed(1)).join(' ') + ' L100,180 Z'; };
-    const ph = ((seed % 24) + 24) % 24, sun = ph < 12, t = ((ph % 12) + .5) / 12;
-    const cx = 6 + t * 88, cy = 104 - Math.sin(Math.PI * t) * 72, low = Math.sin(Math.PI * t) < .45;
-    let sky = '';
-    if (sun) {
-      const glow = low ? '#ffb070' : '#fff3d6';
-      sky = '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="' + (low ? 40 : 26) + '" ry="' + (low ? 20 : 14) + '" fill="url(#' + id + ')"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.4" fill="' + (low ? '#ffd2a0' : '#fff6e0') + '" fill-opacity=".9"/>';
-      if (low) sky = '<rect width="100" height="180" fill="url(#' + id + 'w)"/>' + sky;
-      sky = sky.replace('url(#' + id + ')', 'url(#' + id + ')').replace('#fff3d6', glow);
-    } else {
-      let stars = ''; for (let k = 0; k < 34; k++) stars += '<circle cx="' + (R() * 100).toFixed(1) + '" cy="' + (R() * 78).toFixed(1) + '" r="' + (.12 + R() * .3).toFixed(2) + '" fill="#fff" fill-opacity="' + (.3 + R() * .6).toFixed(2) + '"' + (R() < .2 ? ' class="tw" style="animation-delay:' + (R() * 4).toFixed(1) + 's"' : '') + '/>';
-      sky = '<rect class="nt" width="100" height="180" fill="#050a1e" fill-opacity=".28"/><g class="stars">' + stars + '</g><ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="18" ry="10" fill="url(#' + id + 'm)"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="2.6" fill="#eef1ff" fill-opacity=".92"/><circle cx="' + (cx + 1.1).toFixed(1) + '" cy="' + (cy - .5).toFixed(1) + '" r="2.3" fill="#0b1030" fill-opacity=".35"/>';
-    }
-    let m = ''; const L4 = [[88, 46, p[2], .30], [104, 38, p[3], .38], [122, 30, p[2], .55], [142, 24, p[1], .92]];
+      return 'M0,180 ' + h.map((y, i) => 'L' + (i * 100 / n).toFixed(1) + ',' + Math.max(10, y).toFixed(1)).join(' ') + ' L100,180 Z'; };
+    const k0 = sky(60, 12);
+    let m = ''; const L4 = [[68, 34, p[2], .30], [90, 32, p[3], .38], [112, 28, p[2], .55], [136, 24, p[1], .92]];
     L4.forEach(([b, a, c, o], k) => { m += '<path class="mt m' + k + '" d="' + ridge(b, a) + '" fill="' + c + '" fill-opacity="' + o + '"/>'; if (k < 3) m += '<rect class="mist" x="0" y="' + (b + 8) + '" width="100" height="26" fill="url(#' + id + 'f)"/>'; });
-    return '<svg class="mt-svg ' + (sun ? 'sun' : 'moon') + '" viewBox="0 0 100 180" preserveAspectRatio="none"><defs>' +
-      '<radialGradient id="' + id + '"><stop offset="0" stop-color="' + (sun && low ? '#ffb070' : '#fff3d6') + '" stop-opacity=".9"/><stop offset=".25" stop-color="' + (sun && low ? '#ff9a5a' : '#fff3d6') + '" stop-opacity=".38"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient>' +
-      '<radialGradient id="' + id + 'm"><stop offset="0" stop-color="#c9d4ff" stop-opacity=".55"/><stop offset="1" stop-color="#c9d4ff" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="' + id + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0"/><stop offset=".55" stop-color="#ff8a4c" stop-opacity=".22"/><stop offset=".75" stop-color="#ffb070" stop-opacity=".12"/><stop offset="1" stop-color="#ff8a4c" stop-opacity="0"/></linearGradient>' +
-      '<linearGradient id="' + id + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' + sky + m + '</svg>';
+    return '<svg class="mt-svg ' + (k0.sun ? 'sun' : 'moon') + '" viewBox="0 0 100 180" preserveAspectRatio="none"><defs>' + k0.defs + '<linearGradient id="' + id + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' + k0.h + m + '</svg>';
   }
-  if (st === 'sky') {
-    let st2 = '', cl = '';
-    for (let k = 0; k < 70; k++) { const tw = R() < .18; st2 += '<circle cx="' + (R() * 100).toFixed(1) + '" cy="' + (R() * 120).toFixed(1) + '" r="' + (.12 + R() * .38).toFixed(2) + '" fill="#fff" fill-opacity="' + (.25 + R() * .65).toFixed(2) + '"' + (tw ? ' class="tw" style="animation-delay:' + (R() * 4).toFixed(1) + 's"' : '') + '/>'; }
-    for (let k = 0; k < 6; k++) cl += '<ellipse cx="' + (R() * 100).toFixed(0) + '" cy="' + (15 + R() * 120).toFixed(0) + '" rx="' + (18 + R() * 22).toFixed(0) + '" ry="' + (4 + R() * 5).toFixed(1) + '" fill="#fff" fill-opacity="' + (.35 + R() * .3).toFixed(2) + '"/>';
-    return '<svg class="sky-svg" viewBox="0 0 100 180" preserveAspectRatio="none"><g class="stars">' + st2 + '</g><g class="clouds">' + cl + '</g></svg><i class="sky-glow"></i>';
+  if (st === 'ocean') {
+    /* horizon above the text, sea with slow waves and the sun/moon's path of light on the water */
+    const hz = 62, k0 = sky(hz - 1, 12);
+    let sea = '<rect x="0" y="' + hz + '" width="100" height="' + (180 - hz) + '" fill="url(#' + id + 's)"/>';
+    let gl = ''; for (let k = 0; k < 16; k++) { const y = hz + 2 + k * k * .42, w = 3 + k * 1.1; gl += '<ellipse class="gl' + (k % 3) + '" cx="' + (k0.cx + (R() - .5) * k * .9).toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="' + w.toFixed(1) + '" ry=".45" fill="' + (k0.sun ? (k0.low ? '#ffc08a' : '#fff4d8') : '#dfe6ff') + '" fill-opacity="' + (.55 - k * .028).toFixed(2) + '"/>'; }
+    let wv = ''; [[hz + 10, 1.1, p[3], .18, 30], [hz + 30, 1.8, p[2], .22, 24], [hz + 58, 2.6, p[3], .26, 19], [hz + 92, 3.4, p[2], .32, 15]].forEach(([y, a, c, o, dur], k) => {
+      const ph = R() * 6.28; let d = 'M0,180 L0,' + y; for (let x = 0; x <= 200; x += 4) d += ' L' + x + ',' + (y + Math.sin(x / 50 * 6.28 + ph) * a).toFixed(2); d += ' L200,180 Z';
+      wv += '<path class="wv" style="animation-duration:' + dur + 's" d="' + d + '" fill="' + c + '" fill-opacity="' + o + '"/>'; });
+    return '<svg class="oc-svg ' + (k0.sun ? 'sun' : 'moon') + '" viewBox="0 0 100 180" preserveAspectRatio="none"><defs>' + k0.defs + '<linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + p[2] + '" stop-opacity=".45"/><stop offset="1" stop-color="' + p[1] + '" stop-opacity=".9"/></linearGradient></defs>' + k0.h + sea + wv + gl + '<rect x="0" y="' + (hz - .3) + '" width="100" height=".5" fill="#fff" fill-opacity=".18"/></svg>';
   }
   return '';
 }
@@ -752,7 +753,7 @@ function fillCard(el, it) {
   const g = it.g; const p = PAL[(g * 37 + 11) % PAL.length];
   const mi = (g * 13 + 5) % MOTIFS.length; if (el._m !== mi) { el._m = mi; el.querySelector('.motif').innerHTML = MOTIFS[mi]; }
   el.style.setProperty('--c1', p[0]); el.style.setProperty('--c2', p[1]); el.style.setProperty('--c3', p[2]); el.style.setProperty('--c4', p[3]);
-  { const bs = S.bgs || 'classic', bk = bs + ':' + g; if (el._bk !== bk) { el._bk = bk; el.dataset.bg = bs; el.querySelector('.bgx').innerHTML = bgLayers(bs, p, g); } }
+  { const bs = bgStyle(), bk = bs + ':' + g; if (el._bk !== bk) { el._bk = bk; el.dataset.bg = bs; el.querySelector('.bgx').innerHTML = bgLayers(bs, p, g); } }
   const main = S.lang === 'both' ? PRI : S.lang === 'en' ? 'en' : 'ro';
   const t1 = txt(g, main);
   let h = '';
@@ -2677,7 +2678,7 @@ function openSettings() {
   const seg = (k, opts) => '<div class="seg">' + opts.map(([v, t]) => '<button data-k="' + k + '" data-v="' + v + '" class="' + (S[k] === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
   const h = '<div class="sec">' + L('Citire', 'Reading') + '</div>' +
     '<div class="row"><span>' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</span>' + seg('lang', [['ro', L('Română', 'Romanian')], ['en', 'English'], ['both', L('Ambele', 'Both')]]) + '</div>' +
-    '<div class="row bgrow"><span>' + L('Fundal', 'Background') + '</span><div class="bgtiles" role="radiogroup" aria-label="' + L('Fundal', 'Background') + '">' + BGS.map(([k, t], i) => { const pp = PAL[(i * 5 + 3) % PAL.length]; return '<button class="bgtile' + ((S.bgs || 'classic') === k ? ' on' : '') + '" data-bgs="' + k + '" role="radio" aria-checked="' + ((S.bgs || 'classic') === k) + '"><span class="card mini" data-bg="' + k + '" style="--c1:' + pp[0] + ';--c2:' + pp[1] + ';--c3:' + pp[2] + ';--c4:' + pp[3] + '"><span class="blob a"></span><span class="blob b"></span><span class="bgx">' + bgLayers(k, pp, 900 + i) + '</span></span><small>' + t + '</small></button>'; }).join('') + '</div></div>' +
+    '<div class="row bgrow"><span>' + L('Fundal', 'Background') + '</span><div class="bgtiles" role="radiogroup" aria-label="' + L('Fundal', 'Background') + '">' + BGS.map(([k, t], i) => { const pp = PAL[(i * 5 + 3) % PAL.length]; return '<button class="bgtile' + (bgStyle() === k ? ' on' : '') + '" data-bgs="' + k + '" role="radio" aria-checked="' + (bgStyle() === k) + '"><span class="card mini" data-bg="' + k + '" style="--c1:' + pp[0] + ';--c2:' + pp[1] + ';--c3:' + pp[2] + ';--c4:' + pp[3] + '"><span class="blob a"></span><span class="blob b"></span><span class="bgx">' + bgLayers(k, pp, 900 + i) + '</span></span><small>' + t + '</small></button>'; }).join('') + '</div></div>' +
     '<div class="row"><span>' + L('Aspect', 'Appearance') + '</span><div class="seg">' + [['auto', L('Automat', 'Auto')], ['day', L('Zi', 'Day')], ['night', L('Noapte', 'Night')]].map(([v, t]) => '<button data-md="' + v + '" class="' + ((S.mode || 'auto') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     '<div class="row"><span>' + L('Mărimea versetului', 'Verse size') + ' <b id="vfsV">' + Math.round((S.vfs || 1) * 100) + '%</b></span><input type="range" id="vfs" min="0.7" max="1.8" step="0.05" value="' + (S.vfs || 1) + '" aria-label="' + L('Mărimea versetului', 'Verse size') + '"></div>' +
     '<div class="row"><span>' + L('Distanța textului de margini', 'Text distance from edges') + ' <b id="vmV">' + vmLabel() + '</b></span><input type="range" id="vm" min="-46" max="40" step="2" value="' + (S.vm || 0) + '" aria-label="' + L('Distanța textului de margini', 'Text distance from edges') + '"></div>' +
