@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.28';
+const APP_VER = '9.29';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1890,6 +1890,26 @@ function dexClean(html) {
   return t.innerHTML;
 }
 const dexWord = w => String(w || '').replace(/[^\p{L}\-]/gu, '').replace(/ş/g, 'ș').replace(/Ş/g, 'Ș').replace(/ţ/g, 'ț').replace(/Ţ/g, 'Ț').toLowerCase();
+function dexLoad(word, cb) {
+  const page = 'https://dexonline.ro/definitie/' + encodeURIComponent(word);
+  httpGet(page + '/json', (code, txt) => { let d = null; try { d = JSON.parse(txt); } catch (e) {} cb(code, d && Array.isArray(d.definitions) ? d.definitions : [], page); });
+}
+/* DEX inside the small word window: first definitions right there, the rest one tap away */
+function dexInPop(p, word, btn) {
+  let box = p.querySelector('.dex-in'); if (box) { box.remove(); btn.classList.remove('on'); fixPop(p); return; }
+  box = document.createElement('div'); box.className = 'dex-in'; box.innerHTML = '<div class="hint">' + L('Caut pe dexonline.ro…', 'Searching dexonline.ro…') + '</div>'; btn.after(box); btn.classList.add('on'); fixPop(p);
+  dexLoad(word, (code, defs, page) => {
+    if (!box.isConnected) return;
+    const link = '<button class="fn-more" data-dexurl="' + page + '">' + L('Deschide pe dexonline.ro', 'Open on dexonline.ro') + ' ›</button>';
+    if (!defs.length) box.innerHTML = '<p class="dtx">' + (code < 0 ? L('Fără conexiune la dexonline.ro.', 'No connection to dexonline.ro.') : L('Nicio definiție pentru „', 'No definition for “') + esc(word) + L('”.', '”.')) + '</p>' + link;
+    else box.innerHTML = defs.slice(0, 3).map(x => '<div class="dex-d"><div class="dex-s">' + esc(x.sourceName || '') + '</div><div class="dex-t" lang="ro">' + dexClean(x.htmlRep || esc(x.internalRep || '')) + '</div></div>').join('') +
+      (defs.length > 3 ? '<button class="fn-more" data-dexall>' + L('Toate cele ' + defs.length + ' definiții', 'All ' + defs.length + ' definitions') + ' ›</button>' : '') + link;
+    box.querySelectorAll('[data-dexurl]').forEach(a => a.onclick = () => openUrl(a.dataset.dexurl));
+    const all = box.querySelector('[data-dexall]'); if (all) all.onclick = () => { p.remove(); openDex(word); };
+    fixPop(p); try { btn.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
+  });
+}
+function fixPop(p) { if (!p || !p.isConnected) return; const r = p.getBoundingClientRect(); if (r.bottom > innerHeight - 10) p.style.top = Math.max(10, innerHeight - 10 - p.offsetHeight) + 'px'; }
 function openDex(word) {
   word = dexWord(word); if (!word) return; DEX_W = null;
   const page = 'https://dexonline.ro/definitie/' + encodeURIComponent(word);
@@ -1910,7 +1930,7 @@ function openDex(word) {
   }, true);
 }
 function fnPop(anchor, html, bind) {
-  if (DEX_W && Date.now() - DEX_W.at < 4000 && DEX_W.el === anchor && DEX_W.w) { const dw = DEX_W.w; html += '<button class="fn-more dexb" data-dex>📖 DEX · „' + esc(dw) + '” ›</button>'; const b0 = bind; bind = p => { b0 && b0(p); const x = p.querySelector('[data-dex]'); if (x) x.onclick = () => { p.remove(); openDex(dw); }; }; }
+  if (DEX_W && Date.now() - DEX_W.at < 4000 && DEX_W.el === anchor && DEX_W.w) { const dw = DEX_W.w; html += '<button class="fn-more dexb" data-dex>📖 DEX · „' + esc(dw) + '” ›</button>'; const b0 = bind; bind = p => { b0 && b0(p); const x = p.querySelector('[data-dex]'); if (x) x.onclick = () => dexInPop(p, dw, x); }; }
   return fnPop0(anchor, html, bind);
 }
 function fnPop0(anchor, html, bind) {
