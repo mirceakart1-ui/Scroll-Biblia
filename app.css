@@ -1242,3 +1242,8 @@ html.day .oc-svg .nt{fill-opacity:.12}
 .card[data-bg=mount] .bgx svg,.card[data-bg=ocean] .bgx svg{opacity:.72;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 28%,rgba(0,0,0,.22) 39%,rgba(0,0,0,.22) 60%,rgba(0,0,0,.8) 74%,#000 100%);mask-image:linear-gradient(180deg,#000 0%,#000 28%,rgba(0,0,0,.22) 39%,rgba(0,0,0,.22) 60%,rgba(0,0,0,.8) 74%,#000 100%)}
 html.day .card[data-bg=mount] .bgx svg,html.day .card[data-bg=ocean] .bgx svg{opacity:.45}
 .bgtile .card.mini .bgx svg{-webkit-mask-image:none;mask-image:none}
+/* 9.22b: no full-width band – a soft halo hugs the letters and fills the gaps between lines */
+.card[data-bg=mount] .bgx svg,.card[data-bg=ocean] .bgx svg{-webkit-mask-image:none;mask-image:none}
+.card[data-bg=mount] .verse,.card[data-bg=ocean] .verse,.card[data-bg=mount] .verse2,.card[data-bg=ocean] .verse2,.card[data-bg=mount] .ref,.card[data-bg=ocean] .ref{text-shadow:0 1px 2px rgba(0,0,0,.7),0 0 10px rgba(0,0,0,.65),0 0 22px rgba(0,0,0,.55),0 0 38px rgba(0,0,0,.45)}
+html.day .card[data-bg=mount] .verse,html.day .card[data-bg=ocean] .verse,html.day .card[data-bg=mount] .verse2,html.day .card[data-bg=ocean] .verse2,html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref{text-shadow:0 0 2px rgba(255,255,255,.95),0 0 10px rgba(255,253,247,.95),0 0 22px rgba(255,253,247,.85),0 0 38px rgba(255,253,247,.7)}
+.card[data-bg=mount] .content::before,.card[data-bg=ocean] .content::before{display:none}
