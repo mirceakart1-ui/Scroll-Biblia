@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.25';
+const APP_VER = '9.26';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -687,6 +687,22 @@ const slots = [-1, 0, 1].map(() => { const el = document.createElement('div'); e
 /* ---------- card backgrounds: every style is built in layers from the verse's 4 palette colours ---------- */
 const BGS = [['classic', L('Clasic', 'Classic')], ['mount', L('Munți', 'Mountains')], ['ocean', L('Ocean', 'Ocean')], ['glass', L('Vitraliu', 'Stained glass')], ['plain', L('Simplu', 'Plain')]];
 const bgStyle = () => BGS.some(x => x[0] === S.bgs) ? S.bgs : 'classic';
+/* real sky: sunrise/sunset for today (NOAA approximation, ±3 min), Romania by default; moon phase from the synodic month */
+const SKY_LAT = 45.9, SKY_LON = 24.9;
+function sunTimes(d) {
+  const r = Math.PI / 180, y = d.getFullYear(), n = Math.round((Date.UTC(y, d.getMonth(), d.getDate()) - Date.UTC(y, 0, 0)) / 864e5), B = r * 360 / 365 * (n - 81);
+  const eq = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B), dec = 23.44 * Math.sin(B) * r, la = SKY_LAT * r;
+  const cH = (Math.sin(-0.833 * r) - Math.sin(la) * Math.sin(dec)) / (Math.cos(la) * Math.cos(dec)), H = Math.acos(Math.max(-1, Math.min(1, cH))) / r;
+  const noon = 720 - 4 * SKY_LON - eq, base = Date.UTC(y, d.getMonth(), d.getDate());
+  return [base + (noon - 4 * H) * 6e4, base + (noon + 4 * H) * 6e4];
+}
+function realSky(now) {
+  now = now || Date.now(); const d = new Date(now), [rise, set] = sunTimes(d);
+  if (now >= rise && now <= set) return { sun: true, t: (now - rise) / (set - rise) };
+  let a, b; if (now > set) { a = set; b = sunTimes(new Date(now + 864e5))[0]; } else { a = sunTimes(new Date(now - 864e5))[1]; b = rise; }
+  return { sun: false, t: (now - a) / (b - a) };
+}
+function moonPhase(now) { const syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14); return (((((now || Date.now()) - ref) / 864e5) % syn) + syn) % syn / syn; }
 function bgRng(seed) { let x = (seed * 7919 + 104729) % 2147483647 || 1; return () => (x = x * 48271 % 2147483647) / 2147483647; }
 function bgLayers(st, p, seed) {
   const R = bgRng(seed + 1), id = 'b' + seed + st;
@@ -711,14 +727,14 @@ function bgLayers(st, p, seed) {
   }
   /* sun and moon walk across the sky verse after verse: 12 verses the sun rises left → sets right, then 12 the moon (above the text) */
   const sky = (hz, top) => {
-    const ph = ((seed % 24) + 24) % 24, sun = ph < 12, t = ((ph % 12) + .5) / 12, e = Math.sin(Math.PI * t);
+    let sun, t; if (S.skyMode === 'real') { const k = realSky(); sun = k.sun; t = Math.max(.02, Math.min(.98, k.t)); } else { const ph = ((seed % 24) + 24) % 24; sun = ph < 12; t = ((ph % 12) + .5) / 12; } const e = Math.sin(Math.PI * t);
     const cx = 6 + t * 88, cy = hz - e * (hz - top), low = e < .45;
     const defs = '<radialGradient id="' + id + 'g"><stop offset="0" stop-color="' + (sun ? (low ? '#ffb070' : '#fff3d6') : '#c9d4ff') + '" stop-opacity="' + (sun ? .9 : .55) + '"/><stop offset=".25" stop-color="' + (sun ? (low ? '#ff9a5a' : '#fff3d6') : '#c9d4ff') + '" stop-opacity="' + (sun ? .38 : .2) + '"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient>' +
       '<linearGradient id="' + id + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c" stop-opacity="0"/><stop offset="' + (hz / 180 * .9).toFixed(2) + '" stop-color="#ff8a4c" stop-opacity=".22"/><stop offset="' + (hz / 180 * 1.15).toFixed(2) + '" stop-color="#ffb070" stop-opacity=".1"/><stop offset="1" stop-color="#ff8a4c" stop-opacity="0"/></linearGradient>';
     let h = '';
     if (sun) { if (low) h += '<rect width="100" height="180" fill="url(#' + id + 'w)"/>'; h += '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="' + (low ? 40 : 26) + '" ry="' + (low ? 20 : 14) + '" fill="url(#' + id + 'g)"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.4" fill="' + (low ? '#ffd2a0' : '#fff6e0') + '" fill-opacity=".9"/>'; }
     else { let st2 = ''; for (let k = 0; k < 34; k++) st2 += '<circle cx="' + (R() * 100).toFixed(1) + '" cy="' + (R() * (hz - 6)).toFixed(1) + '" r="' + (.12 + R() * .3).toFixed(2) + '" fill="#fff" fill-opacity="' + (.3 + R() * .6).toFixed(2) + '"' + (R() < .2 ? ' class="tw" style="animation-delay:' + (R() * 4).toFixed(1) + 's"' : '') + '/>';
-      h += '<rect class="nt" width="100" height="180" fill="#050a1e" fill-opacity=".28"/><g class="stars">' + st2 + '</g><ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="18" ry="10" fill="url(#' + id + 'g)"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="2.6" fill="#eef1ff" fill-opacity=".92"/><circle cx="' + (cx + 1.1).toFixed(1) + '" cy="' + (cy - .5).toFixed(1) + '" r="2.3" fill="#0b1030" fill-opacity=".35"/>'; }
+      h += '<rect class="nt" width="100" height="180" fill="#050a1e" fill-opacity=".28"/><g class="stars">' + st2 + '</g><ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="18" ry="10" fill="url(#' + id + 'g)"/><circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="2.6" fill="#eef1ff" fill-opacity=".92"/>' + (() => { const f = S.skyMode === 'real' ? moonPhase() : .3, off = (f < .5 ? 1 - f * 2 : -(f * 2 - 1)) * 5.4; return Math.abs(off) > 5.2 ? '' : '<circle cx="' + (cx + off).toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="2.65" fill="#0b1030" fill-opacity=".55"/>'; })(); }
     return { defs, h, sun, cx, low };
   };
   if (st === 'mount') {
@@ -753,7 +769,7 @@ function fillCard(el, it) {
   const g = it.g; const p = PAL[(g * 37 + 11) % PAL.length];
   const mi = (g * 13 + 5) % MOTIFS.length; if (el._m !== mi) { el._m = mi; el.querySelector('.motif').innerHTML = MOTIFS[mi]; }
   el.style.setProperty('--c1', p[0]); el.style.setProperty('--c2', p[1]); el.style.setProperty('--c3', p[2]); el.style.setProperty('--c4', p[3]);
-  { const bs = bgStyle(), bk = bs + ':' + g; if (el._bk !== bk) { el._bk = bk; el.dataset.bg = bs; el.querySelector('.bgx').innerHTML = bgLayers(bs, p, g); } }
+  { const bs = bgStyle(), bk = bs + ':' + g + (S.skyMode === 'real' && (bs === 'mount' || bs === 'ocean') ? ':' + Math.floor(Date.now() / 6e5) : ''); if (el._bk !== bk) { el._bk = bk; el.dataset.bg = bs; el.querySelector('.bgx').innerHTML = bgLayers(bs, p, g); } }
   const main = S.lang === 'both' ? PRI : S.lang === 'en' ? 'en' : 'ro';
   const t1 = txt(g, main);
   let h = '';
@@ -2679,6 +2695,7 @@ function openSettings() {
   const h = '<div class="sec">' + L('Citire', 'Reading') + '</div>' +
     '<div class="row"><span>' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</span>' + seg('lang', [['ro', L('Română', 'Romanian')], ['en', 'English'], ['both', L('Ambele', 'Both')]]) + '</div>' +
     '<div class="row bgrow"><span>' + L('Fundal', 'Background') + '</span><div class="bgtiles" role="radiogroup" aria-label="' + L('Fundal', 'Background') + '">' + BGS.map(([k, t], i) => { const pp = PAL[(i * 5 + 3) % PAL.length]; return '<button class="bgtile' + (bgStyle() === k ? ' on' : '') + '" data-bgs="' + k + '" role="radio" aria-checked="' + (bgStyle() === k) + '"><span class="card mini" data-bg="' + k + '" style="--c1:' + pp[0] + ';--c2:' + pp[1] + ';--c3:' + pp[2] + ';--c4:' + pp[3] + '"><span class="blob a"></span><span class="blob b"></span><span class="bgx">' + bgLayers(k, pp, 900 + i) + '</span></span><small>' + t + '</small></button>'; }).join('') + '</div></div>' +
+    '<div class="row"><span>' + L('Soarele și luna (Munți, Ocean)', 'Sun and moon (Mountains, Ocean)') + '</span><div class="seg" id="skym">' + [['verse', L('Verset cu verset', 'Verse by verse')], ['real', L('După ora reală', 'Real time')]].map(([k, t]) => '<button data-sky="' + k + '" class="' + ((S.skyMode || 'verse') === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     '<div class="row"><span>' + L('Aspect', 'Appearance') + '</span><div class="seg">' + [['auto', L('Automat', 'Auto')], ['day', L('Zi', 'Day')], ['night', L('Noapte', 'Night')]].map(([v, t]) => '<button data-md="' + v + '" class="' + ((S.mode || 'auto') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     '<div class="row"><span>' + L('Mărimea versetului', 'Verse size') + ' <b id="vfsV">' + Math.round((S.vfs || 1) * 100) + '%</b></span><input type="range" id="vfs" min="0.7" max="1.8" step="0.05" value="' + (S.vfs || 1) + '" aria-label="' + L('Mărimea versetului', 'Verse size') + '"></div>' +
     '<div class="row"><span>' + L('Distanța textului de margini', 'Text distance from edges') + ' <b id="vmV">' + vmLabel() + '</b></span><input type="range" id="vm" min="-46" max="40" step="2" value="' + (S.vm || 0) + '" aria-label="' + L('Distanța textului de margini', 'Text distance from edges') + '"></div>' +
@@ -2717,6 +2734,7 @@ function openSettings() {
     body.querySelector('#uizsw').onclick = e => { S.uiz = S.uiz === 0 ? 1 : 0; e.target.classList.toggle('on', S.uiz !== 0); e.target.setAttribute('aria-checked', S.uiz !== 0 ? 'true' : 'false'); persist(); applyA11y(); };
     body.querySelector('#zlsw').onclick = e => { S.zlock = S.zlock ? 0 : 1; e.target.classList.toggle('on', !!S.zlock); e.target.setAttribute('aria-checked', S.zlock ? 'true' : 'false'); persist(); applyA11y(); toast(S.zlock ? L('Zoom blocat', 'Zoom blocked') : L('Zoom cu două degete permis', 'Two-finger zoom allowed')); };
     body.querySelector('#hcsw').onclick = e => { S.hc = !S.hc; e.target.classList.toggle('on', S.hc); e.target.setAttribute('aria-checked', S.hc ? 'true' : 'false'); persist(); applyA11y(); };
+    body.querySelectorAll('[data-sky]').forEach(b => b.onclick = () => { S.skyMode = b.dataset.sky; persist(); body.querySelectorAll('[data-sky]').forEach(x => x.classList.toggle('on', x === b)); refresh(); if (S.skyMode === 'real') { const [r, st] = sunTimes(new Date()), f = x => new Date(x).toTimeString().slice(0, 5); toast(L('Azi: răsărit ', 'Today: sunrise ') + f(r) + L(', apus ', ', sunset ') + f(st)); } });
     body.querySelectorAll('[data-bgs]').forEach(b => b.onclick = () => { S.bgs = b.dataset.bgs; persist(); body.querySelectorAll('[data-bgs]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); refresh(); toast(L('Fundal: ', 'Background: ') + b.querySelector('small').textContent); });
     body.querySelector('#fs').oninput = e => { S.fs = +e.target.value; persist(); applyA11y(); };
     const pv = () => { const p = body.querySelector('#vprev .verse'); if (p) p.style.fontSize = fontFor(60); body.querySelector('#vfsV').textContent = Math.round(S.vfs * 100) + '%'; body.querySelector('#vmV').textContent = vmLabel(); };
@@ -4006,6 +4024,7 @@ try { if (!S.tour && !S.total && !(S.days && Object.keys(S.days).length > 1)) se
 try { const wm = document.createElement('div'); wm.id = 'verWm'; wm.textContent = 'V' + APP_VER; document.body.appendChild(wm); } catch (e) {}
 if (S.onv) { delete S.onv; persist(); }
 ['ro', 'en'].forEach(l => { const v = (S.ver || {})[l]; if (v && VVAR[v]) loadVer(v, () => refresh()); });
+setInterval(() => { if (S.skyMode === 'real' && /^(mount|ocean)$/.test(bgStyle())) refresh(); }, 6e5);
 /* first use of a feature → its short tour (only until the full tour is done) */
 { const needEN = f => function () { const a = arguments, t = this; if (window.BIBLE_EN) return f.apply(t, a); loadData('en', () => f.apply(t, a)); };
   wordTap = needEN(wordTap); openWord = needEN(openWord); origFind = needEN(origFind); openExplore = needEN(openExplore); openVerse = needEN(openVerse); openVerseMore = needEN(openVerseMore); openSearchMore = needEN(openSearchMore); ilFill = needEN(ilFill); }
