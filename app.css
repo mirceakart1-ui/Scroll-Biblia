@@ -1157,3 +1157,72 @@ html.day .vprev{background:#f4efe6}
 .chip.more span{display:inline-block;padding:4px 12px;border-radius:14px;font-size:12.5px;font-weight:500;letter-spacing:.2px;color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04)}
 html.day .chip.more span{color:rgba(29,26,36,.5);border-color:rgba(29,26,36,.14);background:rgba(29,26,36,.03)}
 .chip.more:active span{background:rgba(255,209,102,.2)}
+.strg{display:flex;width:100%;margin:2px 0 8px}
+.strg button{flex:1;min-height:40px}
+/* ===== 9.19 background styles (Settings → Background) ===== */
+.bgx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bgx svg{position:absolute;inset:0;width:100%;height:100%}
+/* aurora: three soft light bands drifting slowly */
+.card[data-bg=aurora] .blob{opacity:.18}
+.au{position:absolute;left:-30%;width:160%;height:34%;border-radius:50%;filter:blur(38px);opacity:.5;mix-blend-mode:screen;animation:auDrift 26s ease-in-out infinite alternate}
+.au.a1{top:6%;background:linear-gradient(90deg,transparent,var(--c3),var(--c4),transparent);transform:rotate(-14deg)}
+.au.a2{top:24%;background:linear-gradient(90deg,transparent,var(--c4),var(--c3),transparent);transform:rotate(-6deg);animation-duration:34s;opacity:.38}
+.au.a3{top:44%;height:22%;background:linear-gradient(90deg,transparent,var(--c3),transparent);transform:rotate(8deg);animation-duration:41s;opacity:.25}
+.au-glow{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 110%,color-mix(in srgb,var(--c4) 40%,transparent),transparent 60%)}
+@keyframes auDrift{from{translate:-6% 0}to{translate:6% 2%}}
+/* stained glass: coloured panes with lead lines and a light ray */
+.card[data-bg=glass] .blob{opacity:.12}
+.gl-svg .panes path{stroke:rgba(0,0,0,.55);stroke-width:1.6px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+/* hills: layered waves with a low sun */
+.card[data-bg=dunes] .blob.b{display:none}
+/* sky: stars at night, clouds by day */
+.sky-svg .clouds{display:none}
+.sky-svg .tw{animation:twk 3.2s ease-in-out infinite}
+@keyframes twk{0%,100%{opacity:1}50%{opacity:.15}}
+.sky-glow{position:absolute;inset:0;background:radial-gradient(ellipse at 70% 0%,color-mix(in srgb,var(--c3) 35%,transparent),transparent 55%)}
+/* paper: fine grain + vignette, calm for reading */
+.card[data-bg=paper] .blob{display:none}
+.paper{position:absolute;inset:0;opacity:.22;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.vign{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,.45))}
+/* plain: gradient only, nothing moves */
+.card[data-bg=plain] .blob{display:none}
+/* day theme: lighter layers */
+html.day .au{mix-blend-mode:multiply;opacity:.22}
+html.day .au.a2{opacity:.16}html.day .au.a3{opacity:.12}
+html.day .gl-svg{opacity:.55}
+html.day .gl-svg .panes path{stroke:rgba(80,60,40,.35)}
+html.day .du-svg{opacity:.55}
+html.day .sky-svg .stars{display:none}
+html.day .sky-svg .clouds{display:inline}
+html.day .sky-glow{background:radial-gradient(ellipse at 70% 0%,rgba(255,236,190,.55),transparent 55%)}
+html.day .paper{opacity:.35;mix-blend-mode:multiply}
+html.day .vign{background:radial-gradient(ellipse at 50% 45%,transparent 50%,rgba(120,95,60,.18))}
+@media (prefers-reduced-motion:reduce){.au,.sky-svg .tw{animation:none}}
+/* settings tiles */
+.bgrow{flex-direction:column;align-items:stretch!important}
+.bgtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px;width:100%}
+.bgtile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none;color:inherit;min-height:44px}
+.bgtile .card.mini{position:relative;display:block;width:100%;aspect-ratio:9/14;border-radius:12px;overflow:hidden;border:2px solid transparent;inset:auto}
+.bgtile.on .card.mini{border-color:#ffd166;box-shadow:0 0 0 2px rgba(255,209,102,.35)}
+.bgtile small{font-size:12px;opacity:.8}
+.bgtile .card.mini .blob{filter:blur(14px)}
+.bgtile .card.mini .au{filter:blur(8px)}
+.bgx svg path,.bgx svg ellipse,.bgx svg circle,.bgx svg rect{stroke:none!important;fill-rule:nonzero}
+.bgx .gl-svg .panes path{stroke:rgba(0,0,0,.5)!important;stroke-width:1.2px!important}
+html.day .bgx .gl-svg .panes path{stroke:rgba(80,60,40,.28)!important}
+.gl-svg{opacity:.7}
+html.day .gl-svg{opacity:.42}
+.au{opacity:.7}.au.a2{opacity:.5}.au.a3{opacity:.35}
+.paper{opacity:.32}
+#sheetBody .row.bgrow>span{flex:none}
+/* 9.19: soft shadow under the verse so it reads well on any background */
+html.vsh .content::before{content:"";position:absolute;left:-4%;right:-6%;top:22%;bottom:22%;z-index:-1;pointer-events:none;border-radius:50%;background:radial-gradient(ellipse 62% 50% at 46% 46%,rgba(0,0,0,.46),rgba(0,0,0,.2) 55%,transparent 78%);filter:blur(6px)}
+html.vsh .verse,html.vsh .verse2,html.vsh .ref{text-shadow:0 1px 2px rgba(0,0,0,.55),0 2px 14px rgba(0,0,0,.45)}
+html.vsh.day .content::before{background:radial-gradient(ellipse 62% 50% at 46% 46%,rgba(255,253,247,.78),rgba(255,253,247,.4) 55%,transparent 78%)}
+html.vsh.day .verse,html.vsh.day .verse2,html.vsh.day .ref{text-shadow:0 1px 1px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.85)}
+html.tab.vsh .content::before{left:-6%;right:-6%}
+/* mountains */
+.card[data-bg=mount] .blob.b{display:none}
+html.day .mt-svg{opacity:.6}
+html.day .mt-svg .m3{fill-opacity:.45}
+html.day .mt-svg .mist{opacity:2}

@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.18';
+const APP_VER = '9.19';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -682,18 +682,61 @@ const PAL = [
   ['#3e1f1f', '#140909', '#b24592', '#f15f79'], ['#1a2a6c', '#0a0f26', '#b21f1f', '#fdbb2d']
 ];
 
-const slots = [-1, 0, 1].map(() => { const el = document.createElement('div'); el.className = 'card'; el.innerHTML = '<div class="blob a"></div><div class="blob b"></div><div class="motif"></div><div class="content"></div><div class="actions"></div>'; feed.appendChild(el); el._key = null; return el; });
+const slots = [-1, 0, 1].map(() => { const el = document.createElement('div'); el.className = 'card'; el.innerHTML = '<div class="blob a"></div><div class="blob b"></div><div class="bgx"></div><div class="motif"></div><div class="content"></div><div class="actions"></div>'; feed.appendChild(el); el._key = null; return el; });
 
+/* ---------- card backgrounds: every style is built in layers from the verse's 4 palette colours ---------- */
+const BGS = [['classic', L('Clasic', 'Classic')], ['aurora', L('Aurora', 'Aurora')], ['glass', L('Vitraliu', 'Stained glass')], ['dunes', L('Dealuri', 'Hills')], ['mount', L('Munți', 'Mountains')], ['sky', L('Cer', 'Sky')], ['paper', L('Hârtie', 'Paper')], ['plain', L('Simplu', 'Plain')]];
+function bgRng(seed) { let x = (seed * 7919 + 104729) % 2147483647 || 1; return () => (x = x * 48271 % 2147483647) / 2147483647; }
+function bgLayers(st, p, seed) {
+  const R = bgRng(seed + 1), id = 'b' + seed + st;
+  if (st === 'aurora') return '<i class="au a1"></i><i class="au a2"></i><i class="au a3"></i><i class="au-glow"></i>';
+  if (st === 'paper') return '<i class="paper"></i><i class="vign"></i>';
+  if (st === 'glass') {
+    const C = 5, Rw = 9, W = 100, H = 180, pt = [];
+    for (let r = 0; r < Rw; r++) { pt.push([]); for (let c = 0; c < C; c++) { const ex = c === 0 || c === C - 1, ey = r === 0 || r === Rw - 1; pt[r].push([c * W / (C - 1) + (ex ? 0 : (R() - .5) * 16), r * H / (Rw - 1) + (ey ? 0 : (R() - .5) * 14)]); } }
+    const cols = [p[0], p[2], p[3], p[2], p[3], '#ffffff'];
+    let t = ''; const tri = (a, b, c) => { t += '<path d="M' + a + 'L' + b + 'L' + c + 'Z" fill="' + cols[Math.floor(R() * cols.length)] + '" fill-opacity="' + (.06 + R() * .24).toFixed(2) + '"/>'; };
+    for (let r = 0; r < Rw - 1; r++) for (let c = 0; c < C - 1; c++) { const a = pt[r][c], b = pt[r][c + 1], d = pt[r + 1][c], e = pt[r + 1][c + 1]; if (R() < .5) { tri(a, b, e); tri(a, e, d); } else { tri(a, b, d); tri(b, e, d); } }
+    return '<svg class="gl-svg" viewBox="0 0 100 180" preserveAspectRatio="none"><defs><radialGradient id="' + id + '" cx="' + (20 + R() * 60).toFixed(0) + '%" cy="18%" r="70%"><stop offset="0" stop-color="#fff6d8" stop-opacity=".55"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient></defs><g class="panes">' + t + '</g><rect width="100" height="180" fill="url(#' + id + ')"/></svg>';
+  }
+  if (st === 'dunes') {
+    const sx = 15 + R() * 70; let w = '';
+    for (let k = 0; k < 4; k++) {
+      const base = 112 + k * 17, amp = 6 + R() * 8, ph = R() * 6.28, fr = 1.2 + R() * 1.6; let d = 'M0,180 L0,' + base;
+      for (let x = 0; x <= 100; x += 5) d += ' L' + x + ',' + (base + Math.sin(x / 100 * 6.28 * fr + ph) * amp).toFixed(1);
+      w += '<path d="' + d + ' L100,180 Z" fill="' + (k % 2 ? p[3] : p[2]) + '" fill-opacity="' + (.16 + k * .09).toFixed(2) + '"/>';
+    }
+    return '<svg class="du-svg" viewBox="0 0 100 180" preserveAspectRatio="none"><defs><radialGradient id="' + id + '"><stop offset="0" stop-color="' + p[3] + '" stop-opacity=".75"/><stop offset=".45" stop-color="' + p[3] + '" stop-opacity=".22"/><stop offset="1" stop-color="' + p[3] + '" stop-opacity="0"/></radialGradient></defs><ellipse cx="' + sx.toFixed(0) + '" cy="52" rx="34" ry="19" fill="url(#' + id + ')"/>' + w + '</svg>';
+  }
+  if (st === 'mount') {
+    /* 4 mountain ranges (midpoint displacement), farther = paler, with mist between them and a low sun/moon */
+    const ridge = (base, amp) => { const n = 32, h = new Array(n + 1); h[0] = base - R() * amp; h[n] = base - R() * amp; let step = n, a = amp;
+      while (step > 1) { const hf = step / 2; for (let i = hf; i < n; i += step) h[i] = (h[i - hf] + h[i + hf]) / 2 - (R() - .35) * a; a *= .58; step = hf; }
+      return 'M0,180 ' + h.map((y, i) => 'L' + (i * 100 / n).toFixed(1) + ',' + Math.max(18, y).toFixed(1)).join(' ') + ' L100,180 Z'; };
+    const sx = (15 + R() * 70).toFixed(0); let m = '';
+    const L4 = [[88, 46, p[2], .30], [104, 38, p[3], .38], [122, 30, p[2], .55], [142, 24, p[1], .92]];
+    L4.forEach(([b, a, c, o], k) => { m += '<path class="mt m' + k + '" d="' + ridge(b, a) + '" fill="' + c + '" fill-opacity="' + o + '"/>'; if (k < 3) m += '<rect class="mist" x="0" y="' + (b + 8) + '" width="100" height="26" fill="url(#' + id + 'f)"/>'; });
+    return '<svg class="mt-svg" viewBox="0 0 100 180" preserveAspectRatio="none"><defs><radialGradient id="' + id + '"><stop offset="0" stop-color="#fff3d6" stop-opacity=".9"/><stop offset=".25" stop-color="#fff3d6" stop-opacity=".35"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient><linearGradient id="' + id + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><ellipse cx="' + sx + '" cy="62" rx="26" ry="14" fill="url(#' + id + ')"/><circle cx="' + sx + '" cy="62" r="3.2" fill="#fff6e0" fill-opacity=".85"/>' + m + '</svg>';
+  }
+  if (st === 'sky') {
+    let st2 = '', cl = '';
+    for (let k = 0; k < 70; k++) { const tw = R() < .18; st2 += '<circle cx="' + (R() * 100).toFixed(1) + '" cy="' + (R() * 120).toFixed(1) + '" r="' + (.12 + R() * .38).toFixed(2) + '" fill="#fff" fill-opacity="' + (.25 + R() * .65).toFixed(2) + '"' + (tw ? ' class="tw" style="animation-delay:' + (R() * 4).toFixed(1) + 's"' : '') + '/>'; }
+    for (let k = 0; k < 6; k++) cl += '<ellipse cx="' + (R() * 100).toFixed(0) + '" cy="' + (15 + R() * 120).toFixed(0) + '" rx="' + (18 + R() * 22).toFixed(0) + '" ry="' + (4 + R() * 5).toFixed(1) + '" fill="#fff" fill-opacity="' + (.35 + R() * .3).toFixed(2) + '"/>';
+    return '<svg class="sky-svg" viewBox="0 0 100 180" preserveAspectRatio="none"><g class="stars">' + st2 + '</g><g class="clouds">' + cl + '</g></svg><i class="sky-glow"></i>';
+  }
+  return '';
+}
 const TABF = () => Math.min(innerWidth, innerHeight) >= 600 ? 1.4 : 1;
 function fontFor(len) { const base = len < 70 ? 25 : len < 130 ? 22 : len < 200 ? 19.5 : len < 280 ? 18 : 16.5; return Math.round(base * (S.vfs || 1) * TABF()) + 'px'; }
 function fillCard(el, it) {
-  const key = it ? (S.il ? 'IL' : '') + (S.topic || '') + (NARR.on ? 'N' : '') + (TTS.on ? 'T' : '') + mode + (it.pix != null ? 'p' + it.pix : '') + it.g + S.lang + curVer('ro') + curVer('en') + S.vfs + TABF() + (it.votd ? 'v' : '') + (S.liked[it.g] ? 'L' : '') + (S.saved[it.g] ? 'S' : '') : 'none';
+  const key = it ? (S.il ? 'IL' : '') + (S.topic || '') + (NARR.on ? 'N' : '') + (TTS.on ? 'T' : '') + mode + (it.pix != null ? 'p' + it.pix : '') + it.g + S.lang + curVer('ro') + curVer('en') + S.vfs + (S.bgs || '') + TABF() + (it.votd ? 'v' : '') + (S.liked[it.g] ? 'L' : '') + (S.saved[it.g] ? 'S' : '') : 'none';
   if (el._key === key) return; el._key = key;
   if (!it) { el.querySelector('.content').innerHTML = ''; el.querySelector('.actions').innerHTML = ''; el.style.visibility = 'hidden'; return; }
   el.style.visibility = '';
   const g = it.g; const p = PAL[(g * 37 + 11) % PAL.length];
   const mi = (g * 13 + 5) % MOTIFS.length; if (el._m !== mi) { el._m = mi; el.querySelector('.motif').innerHTML = MOTIFS[mi]; }
   el.style.setProperty('--c1', p[0]); el.style.setProperty('--c2', p[1]); el.style.setProperty('--c3', p[2]); el.style.setProperty('--c4', p[3]);
+  { const bs = S.bgs || 'classic', bk = bs + ':' + g; if (el._bk !== bk) { el._bk = bk; el.dataset.bg = bs; el.querySelector('.bgx').innerHTML = bgLayers(bs, p, g); } }
   const main = S.lang === 'both' ? PRI : S.lang === 'en' ? 'en' : 'ro';
   const t1 = txt(g, main);
   let h = '';
@@ -827,21 +870,32 @@ function openStats(range) {
   const bp = bookProgress(); const l = S.lang === 'en' ? 'en' : 'ro';
   const sum = (a, b) => bp.slice(a, b).reduce((x, y) => [x[0] + y[0], x[1] + y[1]], [0, 0]);
   const ot = sum(0, 39), nt = sum(39, 66);
-  // daily bars
-  const days = []; const d = new Date(); d.setDate(d.getDate() - range + 1);
-  for (let i = 0; i < range; i++) { days.push([dayKey(d), d.getDate(), d.getDay()]); d.setDate(d.getDate() + 1); }
-  const vals = days.map(x => S.days[x[0]] || 0); const mx = Math.max(10, ...vals); const avg = vals.reduce((a, b) => a + b, 0) / range;
-  const W = 340, Hh = 150, bw = W / range;
+  // bars: one per day up to a month, one per week up to 6 months, one per calendar month for a year
+  /* 1 year = the last 12 calendar months, this one included */
+  const R = range === 365 ? (() => { const a = new Date(), t = new Date(); a.setMonth(a.getMonth() - 11, 1); a.setHours(12, 0, 0, 0); t.setHours(12, 0, 0, 0); return Math.round((t - a) / 864e5) + 1; })() : range;
+  const days = []; const d = new Date(); d.setDate(d.getDate() - R + 1);
+  for (let i = 0; i < R; i++) { days.push([dayKey(d), d.getDate(), d.getDay(), d.getMonth()]); d.setDate(d.getDate() + 1); }
+  const dv = days.map(x => S.days[x[0]] || 0); const tot = dv.reduce((a, b) => a + b, 0); const avg = tot / R;
+  const unit = range <= 31 ? 'd' : range <= 190 ? 'w' : 'm';
+  const MON = UI_EN ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  let B = [];
+  if (unit === 'd') B = days.map((x, i) => ({ v: dv[i], lb: range <= 14 ? (UI_EN ? 'SMTWTFS' : 'DLMMJVS')[x[2]] : x[1] }));
+  else if (unit === 'w') { for (let e = R; e > 0; e -= 7) { const a = Math.max(0, e - 7); B.unshift({ v: dv.slice(a, e).reduce((p, q) => p + q, 0), lb: days[a][1] + ' ' + MON[days[a][3]] }); } }
+  else { let cur = null; days.forEach((x, i) => { if (!cur || cur.m !== x[3]) { cur = { m: x[3], v: 0, lb: MON[x[3]].slice(0, 3) }; B.push(cur); } cur.v += dv[i]; }); }
+  const vals = B.map(x => x.v), n = B.length, mx = Math.max(10, ...vals);
+  const bAvg = unit === 'd' ? avg : tot / n;
+  const W = 340, Hh = 150, bw = W / n;
   let bars = '';
   const step = Math.ceil(mx / 4 / 5) * 5 || 5;
   for (let y = step; y <= mx; y += step) { const yy = Hh - y / mx * Hh; bars += '<line x1="0" x2="' + W + '" y1="' + yy + '" y2="' + yy + '" class="gl"/><text x="' + (W - 2) + '" y="' + (yy - 3) + '" class="gt" text-anchor="end">' + y + '</text>'; }
+  const every = unit === 'w' ? Math.max(1, Math.ceil(n / 5)) : n <= 14 ? 1 : unit === 'd' ? 5 : 1;
   vals.forEach((v, i) => {
-    const h = v / mx * Hh; const x = i * bw + bw * .18; const isT = i === range - 1;
+    const h = v / mx * Hh; const x = i * bw + bw * .18; const isT = i === n - 1;
     bars += '<rect x="' + x.toFixed(1) + '" y="' + (Hh - h).toFixed(1) + '" width="' + (bw * .64).toFixed(1) + '" height="' + Math.max(h, v ? 2 : 0).toFixed(1) + '" rx="3" class="' + (isT ? 'bt' : 'bb') + '"/>';
-    if (v && range <= 14) bars += '<text x="' + (x + bw * .32).toFixed(1) + '" y="' + (Hh - h - 4).toFixed(1) + '" class="bv" text-anchor="middle">' + v + '</text>';
-    if (range <= 14 || (range - 1 - i) % 5 === 0) bars += '<text x="' + (x + bw * .32).toFixed(1) + '" y="' + (Hh + 15) + '" class="bl" text-anchor="middle">' + (range <= 14 ? (UI_EN ? 'SMTWTFS' : 'DLMMJVS')[days[i][2]] : days[i][1]) + '</text>';
+    if (v && n <= 14) bars += '<text x="' + (x + bw * .32).toFixed(1) + '" y="' + (Hh - h - 4).toFixed(1) + '" class="bv" text-anchor="middle">' + v + '</text>';
+    if ((n - 1 - i) % every === 0) bars += '<text x="' + (x + bw * .32).toFixed(1) + '" y="' + (Hh + 15) + '" class="bl" text-anchor="middle">' + B[i].lb + '</text>';
   });
-  bars += '<line x1="0" x2="' + W + '" y1="' + (Hh - avg / mx * Hh).toFixed(1) + '" y2="' + (Hh - avg / mx * Hh).toFixed(1) + '" class="avg"/>';
+  bars += '<line x1="0" x2="' + W + '" y1="' + (Hh - bAvg / mx * Hh).toFixed(1) + '" y2="' + (Hh - bAvg / mx * Hh).toFixed(1) + '" class="avg"/>';
   const ws = [0, 0, 0, 0, 0, 0, 0];
   for (const k in S.days) ws[new Date(k + 'T12:00:00').getDay()] += S.days[k];
   const wmx = Math.max(1, ...ws);
@@ -849,8 +903,9 @@ function openStats(range) {
   h += '<div class="pcard">' + donut(pct(readCount, TOTAL), 132, L('din Biblie', 'of the Bible')) + '<div class="pside"><div class="big">' + readCount.toLocaleString('ro-RO') + '<small> / ' + TOTAL.toLocaleString('ro-RO') + L('</small></div><div class="hint" style="margin:0 0 10px">versete diferite parcurse</div>', '</small></div><div class="hint" style="margin:0 0 10px">different verses read</div>').replace('</div>', '<br><small>' + L('Un verset se numără după ce stai minimum 3 secunde pe el.', 'A verse counts after you stay on it for at least 3 seconds.') + '</small></div>') +
     L('<div class="tlab"><span>Vechiul Testament</span><span>', '<div class="tlab"><span>Old Testament</span><span>') + fmtPct(pct(ot[0], ot[1])) + '</span></div><div class="tbar"><i style="width:' + pct(ot[0], ot[1]) + '%"></i></div>' +
     L('<div class="tlab"><span>Noul Testament</span><span>', '<div class="tlab"><span>New Testament</span><span>') + fmtPct(pct(nt[0], nt[1])) + '</span></div><div class="tbar"><i style="width:' + pct(nt[0], nt[1]) + '%"></i></div></div></div>';
-  h += L('<div class="sec" style="display:flex;justify-content:space-between;align-items:center">Versete pe zi<span class="seg mini"><button data-r="7" class="', '<div class="sec" style="display:flex;justify-content:space-between;align-items:center">Verses per day<span class="seg mini"><button data-r="7" class="') + (range === 7 ? 'on' : '') + '">7z</button><button data-r="14" class="' + (range === 14 ? 'on' : '') + '">14z</button><button data-r="30" class="' + (range === 30 ? 'on' : '') + '">30z</button></span></div>';
-  h += '<div class="chart"><svg viewBox="0 -14 ' + W + ' ' + (Hh + 34) + '" class="bars">' + bars + L('</svg><div class="hint">Medie: ', '</svg><div class="hint">Average: ') + avg.toFixed(1).replace('.', ',') + L(' versete/zi · total în perioadă: ', ' verses/day · period total: ') + vals.reduce((a, b) => a + b, 0) + '</div></div>';
+  const RG = [[7, L('7z', '7d')], [14, L('14z', '14d')], [30, L('1L', '1M')], [90, L('3L', '3M')], [180, L('6L', '6M')], [365, L('1A', '1Y')]];
+  h += '<div class="sec stx">' + (unit === 'd' ? L('Versete pe zi', 'Verses per day') : unit === 'w' ? L('Versete pe săptămână', 'Verses per week') : L('Versete pe lună', 'Verses per month')) + '</div><div class="seg mini strg" role="group" aria-label="' + L('Perioada', 'Period') + '">' + RG.map(([v, t]) => '<button data-r="' + v + '" class="' + (range === v ? 'on' : '') + '" aria-label="' + ({ 7: L('7 zile', '7 days'), 14: L('14 zile', '14 days'), 30: L('1 lună', '1 month'), 90: L('3 luni', '3 months'), 180: L('6 luni', '6 months'), 365: L('1 an', '1 year') })[v] + '">' + t + '</button>').join('') + '</div>';
+  h += '<div class="chart"><svg viewBox="0 -14 ' + W + ' ' + (Hh + 34) + '" class="bars">' + bars + L('</svg><div class="hint">Medie: ', '</svg><div class="hint">Average: ') + avg.toFixed(1).replace('.', ',') + L(' versete/zi · total în perioadă: ', ' verses/day · period total: ') + tot + '</div></div>';
   h += L('<div class="sec">Pe zilele săptămânii</div><div class="wk">', '<div class="sec">By day of week</div><div class="wk">') + [1, 2, 3, 4, 5, 6, 0].map(i => '<div><div class="wcol"><i style="height:' + pct(ws[i], wmx) + '%"></i></div><span>' + (UI_EN ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['Du', 'Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ'])[i] + '</span></div>').join('') + '</div>';
   h += L('<div class="sec">Progres pe cărți</div>', '<div class="sec">Progress by book</div>');
   for (let b = 0; b < NB; b++) {
@@ -952,7 +1007,7 @@ function applyA11y() {
   r.style.setProperty('--uiz', S.uiz === 0 ? 1 : Math.max(1, Math.min(1.4, +S.fs || 1)));
   /* two-finger zoom: allowed unless blocked in Settings */
   const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.content = 'width=device-width,initial-scale=1,viewport-fit=cover' + (S.zlock ? ',maximum-scale=1,user-scalable=no' : ',maximum-scale=5');
-  r.classList.toggle('zoomok', !S.zlock);
+  r.classList.toggle('zoomok', !S.zlock); r.classList.toggle('vsh', S.vsh !== 0);
 }
 applyA11y();
 function toastUndo(m, undo) { const t = $('#toast'); t.innerHTML = '<span></span> <button class="tundo">' + L('Anulează', 'Undo') + '</button>'; t.firstChild.textContent = m; t.classList.add('show', 'act'); clearTimeout(t._t); const hide = () => { t.classList.remove('show', 'act'); }; t.querySelector('.tundo').onclick = () => { undo(); hide(); }; t._t = setTimeout(hide, 5000); }
@@ -1469,7 +1524,7 @@ function coachSteps() {
     { el: () => q1('#sheet:not(.hidden) [data-m=nave]'), pre: menuItem('nave', 1), t: L('Biblia pe teme', 'Bible by topic'), x: L('Versete grupate pe teme (Nave).', 'Verses grouped by topic (Nave).'), ex: L('„Iertare” → toate versetele despre iertare.', '“Forgiveness” → every verse about forgiveness.') },
     { el: () => q1('#sheet:not(.hidden) [data-m=gnames]'), live: 1, pre: menuItem('gnames', 1), t: L('Numele lui Dumnezeu', 'Names of God'), x: L('57 de nume și titluri, cu cuvântul original, versetul-cheie și sursa.', '57 names and titles with the original word, key verse and source.'), ex: L('Atinge ca să le vezi.', 'Tap to see them.') },
     { el: () => q1('#sheet:not(.hidden) .gn'), pre: () => { if (!q1('#sheet:not(.hidden) .gn')) openGodNames(); }, t: L('Un nume, explicat', 'One name, explained'), x: L('Numele în română, cuvântul original, numărul Strong, versetul și sursa. Atinge pentru verset.', 'The name, the original word, Strong number, verse and source. Tap for the verse.'), ex: L('El Shaddai → „Dumnezeul cel Atotputernic”, Geneza 17:1.', 'El Shaddai → “God Almighty”, Genesis 17:1.') },
-    { el: () => q1('#sheet:not(.hidden) [data-m=set]'), pre: menuItem('set'), t: L('Setări', 'Settings'), x: L('Mărimea versetului, cât de aproape de margini stă textul, spațiu între rânduri, contrast ridicat, zi/noapte, voce, mementouri și sincronizare.', 'Text size, line spacing, high contrast, day/night, voice, reminders and sync.'), ex: L('Memento la 7:00 cu sunet de harpă.', 'Reminder at 7:00 with a harp sound.') },
+    { el: () => q1('#sheet:not(.hidden) [data-m=set]'), pre: menuItem('set'), t: L('Setări', 'Settings'), x: L('Fundalul versetelor (7 stiluri), mărimea versetului, cât de aproape de margini stă textul, spațiu între rânduri, contrast ridicat, zi/noapte, voce, mementouri și sincronizare.', 'Text size, line spacing, high contrast, day/night, voice, reminders and sync.'), ex: L('Memento la 7:00 cu sunet de harpă.', 'Reminder at 7:00 with a harp sound.') },
     { t: L('Gata! 🎉', 'Done! 🎉'), x: L('Ai văzut toate funcțiile principale. Turul îl reiei oricând din Meniu ☰ → Ghid complet.', 'You’ve seen all the main features. Replay the tour anytime from Menu ☰ → Full guide.'), ex: L('Sfat: atinge orice cuvânt din versetul de azi.', 'Tip: tap any word in today’s verse.'), pre: reset, end: 1 }
   ];
 }
@@ -2606,9 +2661,11 @@ function openSettings() {
   const seg = (k, opts) => '<div class="seg">' + opts.map(([v, t]) => '<button data-k="' + k + '" data-v="' + v + '" class="' + (S[k] === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
   const h = '<div class="sec">' + L('Citire', 'Reading') + '</div>' +
     '<div class="row"><span>' + (UI_EN ? 'Bible text' : 'Textul Bibliei') + '</span>' + seg('lang', [['ro', L('Română', 'Romanian')], ['en', 'English'], ['both', L('Ambele', 'Both')]]) + '</div>' +
+    '<div class="row bgrow"><span>' + L('Fundal', 'Background') + '</span><div class="bgtiles" role="radiogroup" aria-label="' + L('Fundal', 'Background') + '">' + BGS.map(([k, t], i) => { const pp = PAL[(i * 5 + 3) % PAL.length]; return '<button class="bgtile' + ((S.bgs || 'classic') === k ? ' on' : '') + '" data-bgs="' + k + '" role="radio" aria-checked="' + ((S.bgs || 'classic') === k) + '"><span class="card mini" data-bg="' + k + '" style="--c1:' + pp[0] + ';--c2:' + pp[1] + ';--c3:' + pp[2] + ';--c4:' + pp[3] + '"><span class="blob a"></span><span class="blob b"></span><span class="bgx">' + bgLayers(k, pp, 900 + i) + '</span></span><small>' + t + '</small></button>'; }).join('') + '</div></div>' +
     '<div class="row"><span>' + L('Aspect', 'Appearance') + '</span><div class="seg">' + [['auto', L('Automat', 'Auto')], ['day', L('Zi', 'Day')], ['night', L('Noapte', 'Night')]].map(([v, t]) => '<button data-md="' + v + '" class="' + ((S.mode || 'auto') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
     '<div class="row"><span>' + L('Mărimea versetului', 'Verse size') + ' <b id="vfsV">' + Math.round((S.vfs || 1) * 100) + '%</b></span><input type="range" id="vfs" min="0.7" max="1.8" step="0.05" value="' + (S.vfs || 1) + '" aria-label="' + L('Mărimea versetului', 'Verse size') + '"></div>' +
     '<div class="row"><span>' + L('Distanța textului de margini', 'Text distance from edges') + ' <b id="vmV">' + vmLabel() + '</b></span><input type="range" id="vm" min="-46" max="40" step="2" value="' + (S.vm || 0) + '" aria-label="' + L('Distanța textului de margini', 'Text distance from edges') + '"></div>' +
+    '<div class="row"><span>' + L('Umbră sub verset, pentru citire ușoară', 'Shadow under the verse, for easy reading') + '</span><button class="sw ' + (S.vsh === 0 ? '' : 'on') + '" id="vshsw" role="switch" aria-checked="' + (S.vsh === 0 ? 'false' : 'true') + '"></button></div>' +
     '<div class="vprev" id="vprev"><p class="verse" style="font-size:' + fontFor(60) + '">' + L('La început Dumnezeu a făcut cerurile și pământul.', 'In the beginning God created the heaven and the earth.') + '</p></div>' +
     '<div class="row"><span>' + L('Mărimea textului din meniuri', 'Menu text size') + '</span><input type="range" id="fs" min="0.8" max="1.4" step="0.05" value="' + S.fs + '" aria-label="' + L('Mărimea textului din meniuri', 'Menu text size') + '"></div>' +
     '<div class="row"><span>' + L('Spațiu între rânduri', 'Line spacing') + '</span><div class="seg">' + [['1.3', L('Strâns', 'Tight')], ['1.46', L('Normal', 'Normal')], ['1.7', L('Larg', 'Relaxed')]].map(([v, t]) => '<button data-lh="' + v + '" class="' + (String(S.lh || 1.46) === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
@@ -2643,8 +2700,10 @@ function openSettings() {
     body.querySelector('#uizsw').onclick = e => { S.uiz = S.uiz === 0 ? 1 : 0; e.target.classList.toggle('on', S.uiz !== 0); e.target.setAttribute('aria-checked', S.uiz !== 0 ? 'true' : 'false'); persist(); applyA11y(); };
     body.querySelector('#zlsw').onclick = e => { S.zlock = S.zlock ? 0 : 1; e.target.classList.toggle('on', !!S.zlock); e.target.setAttribute('aria-checked', S.zlock ? 'true' : 'false'); persist(); applyA11y(); toast(S.zlock ? L('Zoom blocat', 'Zoom blocked') : L('Zoom cu două degete permis', 'Two-finger zoom allowed')); };
     body.querySelector('#hcsw').onclick = e => { S.hc = !S.hc; e.target.classList.toggle('on', S.hc); e.target.setAttribute('aria-checked', S.hc ? 'true' : 'false'); persist(); applyA11y(); };
+    body.querySelectorAll('[data-bgs]').forEach(b => b.onclick = () => { S.bgs = b.dataset.bgs; persist(); body.querySelectorAll('[data-bgs]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); refresh(); toast(L('Fundal: ', 'Background: ') + b.querySelector('small').textContent); });
     body.querySelector('#fs').oninput = e => { S.fs = +e.target.value; persist(); applyA11y(); };
     const pv = () => { const p = body.querySelector('#vprev .verse'); if (p) p.style.fontSize = fontFor(60); body.querySelector('#vfsV').textContent = Math.round(S.vfs * 100) + '%'; body.querySelector('#vmV').textContent = vmLabel(); };
+    body.querySelector('#vshsw').onclick = e => { S.vsh = S.vsh === 0 ? 1 : 0; e.target.classList.toggle('on', S.vsh !== 0); e.target.setAttribute('aria-checked', S.vsh !== 0 ? 'true' : 'false'); persist(); applyA11y(); };
     body.querySelector('#vfs').oninput = e => { S.vfs = +e.target.value; persist(); pv(); refresh(); };
     body.querySelector('#vm').oninput = e => { S.vm = +e.target.value; persist(); applyA11y(); pv(); };
     const tb = body.querySelector('#toBlock'); tb && (tb.onclick = () => openBlock());
