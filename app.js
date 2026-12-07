@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.31';
+const APP_VER = '9.32';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -275,11 +275,12 @@ function planCalendarDay(id) { const st = planState(id); return Math.floor((new 
 /* ---------- human narrator (YouVersion) ---------- */
 const USFM = 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
 const NARR_VERS = {
-  ro: [{ id: 191, ab: 'VDC', t: 'Cornilescu 1924 (VDC)', d: L('Textul din aplicație · sincronizare cea mai bună', 'Same text as the app · best sync') }, { id: 2311, ab: 'EDCR', t: L('Cornilescu revizuită 2024 (EDCR)', 'Cornilescu revised 2024 (EDCR)'), d: L('Altă înregistrare · text ușor modernizat', 'Different recording · slightly modernized text') }],
+  ro: [{ id: 191, ab: 'VDC', t: 'Cornilescu 1924 (VDC)', d: L('Textul din aplicație · sincronizare cea mai bună', 'Same text as the app · best sync') }, { id: 2311, ab: 'EDCR', t: L('Cornilescu revizuită 2024 (EDCR)', 'Cornilescu revised 2024 (EDCR)'), d: L('Doar Noul Testament · la Vechiul Testament se folosește VDC', 'New Testament only · Old Testament uses VDC') }],
   en: [{ id: 1, ab: 'KJV', t: 'King James Version (KJV)', d: L('Textul din aplicație', 'Same text as the app') }]
 };
 function narrVer(l) { const k = (S.narrVer || {})[l]; return NARR_VERS[l].find(v => v.ab === k) || NARR_VERS[l][0]; }
-function narratorUrl(g, l) { const r = ref(g); const v = narrVer(l); return 'https://www.bible.com/audio-bible/' + v.id + '/' + USFM[r.b] + '.' + (r.c + 1) + '.' + v.ab; }
+function narrVerFor(g, l) { const v = narrVer(l); return v.ab === 'EDCR' && ref(g).b < 39 ? NARR_VERS.ro[0] : v; } /* EDCR audio exists only for the New Testament */
+function narratorUrl(g, l) { const r = ref(g); const v = narrVerFor(g, l); return 'https://www.bible.com/audio-bible/' + v.id + '/' + USFM[r.b] + '.' + (r.c + 1) + '.' + v.ab; }
 function openNarrVoices() {
   const sec = l => '<div class="sec">' + (l === 'ro' ? L('🇷🇴 Română', '🇷🇴 Romanian') : '🇬🇧 English') + '</div>' + NARR_VERS[l].map(v => { const on = narrVer(l).ab === v.ab; return '<div class="vrow ' + (on ? 'on' : '') + '" data-nl="' + l + '" data-nv="' + v.ab + '"><span class="chk">' + (on ? '✓' : '') + '</span><span class="bt"><b>' + v.t + '</b><small>' + v.d + '</small></span><button class="vplay" data-pl="' + l + '" data-pv="' + v.ab + '">▶</button></div>'; }).join('');
   const h = L('<p class="hint" style="margin-top:0">YouVersion are o singură înregistrare pentru fiecare traducere, așa că alegi între înregistrări diferite. ▶ pornește naratorul cu ea de la versetul curent.</p>', '<p class="hint" style="margin-top:0">YouVersion has one recording per translation, so you choose between recordings. ▶ starts that narrator from the current verse.</p>') + sec('ro') + sec('en') + L('<p class="hint">Ține apăsat pe 🎧 Audio oricând ca să revii aici.</p>', '<p class="hint">Long-press 🎧 Audio anytime to come back here.</p>');
@@ -294,14 +295,25 @@ const NARR = { on: false, b: -1, c: -1, base: 0, cum: [], tot: 1, intro: 2.5, d:
 function narrPrep(b, c) {
   const l = S.lang === 'en' ? 'en' : 'ro'; NARR.b = b; NARR.c = c; NARR.base = G(b, c, 0); NARR.lang = l;
   NARR.cum = [0]; for (let v = 0; v < VC[b][c]; v++) NARR.cum.push(NARR.cum[v] + txt(G(b, c, v), l).length + 14);
-  NARR.tot = NARR.cum[NARR.cum.length - 1]; NARR.d = 0; NARR.idx = -1; NARR.loading = true;
+  NARR.tot = NARR.cum[NARR.cum.length - 1]; NARR.d = 0; NARR.idx = -1; NARR.loading = true; NARR.tim = null; NARR.startV = 0;
 }
-const narrTime = i => NARR.intro + (NARR.d - NARR.intro) * NARR.cum[i] / NARR.tot;
-function narrIdxAt(t) { if (t <= NARR.intro) return 0; const x = (t - NARR.intro) / Math.max(1, NARR.d - NARR.intro) * NARR.tot; let i = 0; while (i < NARR.cum.length - 2 && NARR.cum[i + 1] <= x) i++; return i; }
+const narrTime = i => NARR.tim && NARR.tim[i] != null ? NARR.tim[i] : NARR.intro + (NARR.d - NARR.intro) * NARR.cum[i] / NARR.tot;
+/* real verse start times from the YouVersion page (same recording) → exact scroll sync */
+window.onNarrTiming = list => {
+  if (!NARR.on || !Array.isArray(list)) return; const n = VC[NARR.b][NARR.c], tim = new Array(n).fill(null);
+  list.forEach(x => { const m = String(x[0]).split('+')[0].match(/\.(\d+)$/); if (!m) return; const v = +m[1] - 1; if (v >= 0 && v < n && isFinite(x[1]) && tim[v] == null) tim[v] = +x[1]; });
+  if (tim.filter(x => x != null).length < Math.max(2, n * 0.8)) return; /* partial timing → keep the length-based estimate */
+  if (tim[0] == null) tim[0] = 0;
+  for (let i = 1; i < n; i++) if (tim[i] == null) { let j = i; while (j < n && tim[j] == null) j++; const a = tim[i - 1], e = j < n ? tim[j] : a + 4 * (j - i + 1); for (let k = i; k < j; k++) tim[k] = a + (e - a) * (k - i + 1) / (j - i + 1); i = j; }
+  NARR.tim = tim;
+  if (NARR.startV > 0 && NARR.d) { A.narrSeek(tim[NARR.startV]); NARR.idx = NARR.startV; } NARR.startV = 0;
+};
+function narrIdxAt(t) { if (NARR.tim) { let i = 0; while (i < NARR.tim.length - 1 && NARR.tim[i + 1] <= t + 0.15) i++; return i; } if (t <= NARR.intro) return 0; const x = (t - NARR.intro) / Math.max(1, NARR.d - NARR.intro) * NARR.tot; let i = 0; while (i < NARR.cum.length - 2 && NARR.cum[i + 1] <= x) i++; return i; }
 function narrStart(g) {
   if (!A || !A.narrStart) { toast(L('Naratorul merge doar în aplicația de pe telefon', 'The narrator only works in the phone app')); return; }
   if (TTS.on) ttsStop();
-  const r = ref(g); NARR.on = true; narrPrep(r.b, r.c); NARR.seekTo = r.v;
+  const r = ref(g); NARR.on = true; narrPrep(r.b, r.c); NARR.seekTo = r.v; NARR.startV = r.v;
+  if (narrVer(NARR.lang).ab === 'EDCR' && r.b < 39) toast(L('EDCR are audio doar pentru Noul Testament · se folosește VDC', 'EDCR audio is New Testament only · using VDC'));
   if (mode !== 'read' || curG() !== g) setMode('read', g); else refresh();
   A.narrStart(narratorUrl(g, NARR.lang));
   toast(L('🎧 Se pornește naratorul…', '🎧 Starting the narrator…'));
@@ -319,7 +331,7 @@ window.onNarr = (t, d, playing, ended) => {
   if (!NARR.on) return;
   if (d > 0) { if (NARR.loading) { NARR.loading = false; toast('🎧 ' + BK[NARR.lang][NARR.b] + ' ' + (NARR.c + 1)); } NARR.d = d; }
   if (!NARR.d) return;
-  if (NARR.seekTo > 0) { const st = narrTime(NARR.seekTo); NARR.seekTo = -1; A.narrSeek(st); NARR.idx = narrIdxAt(st); return; }
+  if (NARR.seekTo > 0) { const st = narrTime(NARR.seekTo); NARR.seekTo = -1; if (NARR.tim) NARR.startV = 0; A.narrSeek(st); NARR.idx = narrIdxAt(st); return; }
   NARR.seekTo = -1;
   if (ended || (NARR.d && t >= NARR.d - 0.3 && !playing)) { // next chapter
     if (SLEEP.on && SLEEP.chap > 0 && --SLEEP.left <= 0) { sleepEnd(); return; }
@@ -476,7 +488,7 @@ function narrUserMoved(g) { // user swiped manually while narrating
   if (!NARR.on || NARR.auto || !NARR.d) return;
   const r = ref(g);
   if (r.b === NARR.b && r.c === NARR.c) { NARR.idx = r.v; A.narrSeek(narrTime(r.v)); }
-  else { narrPrep(r.b, r.c); NARR.seekTo = r.v; A.narrStart(narratorUrl(g, NARR.lang)); }
+  else { narrPrep(r.b, r.c); NARR.seekTo = r.v; NARR.startV = r.v; A.narrStart(narratorUrl(g, NARR.lang)); }
 }
 
 /* ---------- read aloud (TTS) ---------- */
