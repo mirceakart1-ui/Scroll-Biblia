@@ -28,7 +28,7 @@ jobs:
         working-directory: ios-app
         run: |
           npm install
-          npx cap add ios --packagemanager SPM
+          npx cap add ios
           npx cap sync ios
       - name: App icon, name, background audio
         working-directory: ios-app/ios/App
@@ -48,7 +48,7 @@ jobs:
       - name: Build (unsigned)
         working-directory: ios-app/ios/App
         run: |
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+          xcodebuild $( [ -d App.xcworkspace ] && echo "-workspace App.xcworkspace" || echo "-project App.xcodeproj" ) -scheme App -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -30
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
