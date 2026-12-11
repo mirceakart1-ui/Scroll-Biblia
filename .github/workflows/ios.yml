@@ -1,0 +1,57 @@
+name: iPhone IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app.js', 'ios.js', 'index.html', 'app.css', 'ios-app/**', '.github/workflows/ios.yml']
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Copy the web app into the iOS project
+        run: |
+          mkdir -p ios-app/www
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'ios-app' --exclude 'docs' --exclude 'README.md' --exclude 'sw.js' ./ ios-app/www/
+      - name: Create the Xcode project
+        working-directory: ios-app
+        run: |
+          npm install
+          npx cap add ios --packagemanager SPM
+          npx cap sync ios
+      - name: App icon, name, background audio
+        working-directory: ios-app/ios/App
+        run: |
+          ICON=$(ls App/Assets.xcassets/AppIcon.appiconset/*.png | head -1)
+          sips -s format png -z 1024 1024 ../../www/icons/icon-512.png --out "$ICON"
+          sips -s format jpeg "$ICON" --out /tmp/i.jpg && sips -s format png /tmp/i.jpg --out "$ICON"   # drop alpha (Apple rejects transparent icons)
+          P=App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Scroll Biblia" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Scroll Biblia" $P
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" $P || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" $P || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
+          # play the narrator with the silent switch on and in the background
+          sed -i '' 's/^import UIKit/import UIKit\nimport AVFoundation/' App/AppDelegate.swift
+          sed -i '' 's/        \/\/ Override point for customization after application launch./        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)/' App/AppDelegate.swift
+          grep -n "AVAudioSession" App/AppDelegate.swift || echo "WARN: audio session line not inserted"
+      - name: Build (unsigned)
+        working-directory: ios-app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -30
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          V=$(grep -o "v[0-9]*\.[0-9]*" ../../www/app.js | head -1 || echo v)
+          zip -qry ../../../ScrollBiblia-iPhone.ipa Payload
+          ls -la ../../../ScrollBiblia-iPhone.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: ScrollBiblia-iPhone, path: ScrollBiblia-iPhone.ipa }
+      - name: Publish as release "iphone"
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete iphone -y --cleanup-tag || true
+          gh release create iphone ScrollBiblia-iPhone.ipa --title "Scroll Biblia pentru iPhone" --notes "IPA nesemnat. Se instalează cu Sideloadly + Apple ID gratuit (reinstalare la 7 zile)." --prerelease

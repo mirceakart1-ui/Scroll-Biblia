@@ -1,10 +1,11 @@
 (function () {
 'use strict';
-const APP_VER = '9.32';
+const APP_VER = '9.33';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
 const WEB = !A;
+const NR = A || window.SBNative || null; /* narrator + http bridge: Android, or the iPhone app (ios.js) */
 const NOGATE = WEB || !!window.SB_LITE;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = (window.navigator.standalone === true) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
@@ -306,19 +307,19 @@ window.onNarrTiming = list => {
   if (tim[0] == null) tim[0] = 0;
   for (let i = 1; i < n; i++) if (tim[i] == null) { let j = i; while (j < n && tim[j] == null) j++; const a = tim[i - 1], e = j < n ? tim[j] : a + 4 * (j - i + 1); for (let k = i; k < j; k++) tim[k] = a + (e - a) * (k - i + 1) / (j - i + 1); i = j; }
   NARR.tim = tim;
-  if (NARR.startV > 0 && NARR.d) { A.narrSeek(tim[NARR.startV]); NARR.idx = NARR.startV; } NARR.startV = 0;
+  if (NARR.startV > 0 && NARR.d) { NR.narrSeek(tim[NARR.startV]); NARR.idx = NARR.startV; } NARR.startV = 0;
 };
 function narrIdxAt(t) { if (NARR.tim) { let i = 0; while (i < NARR.tim.length - 1 && NARR.tim[i + 1] <= t + 0.15) i++; return i; } if (t <= NARR.intro) return 0; const x = (t - NARR.intro) / Math.max(1, NARR.d - NARR.intro) * NARR.tot; let i = 0; while (i < NARR.cum.length - 2 && NARR.cum[i + 1] <= x) i++; return i; }
 function narrStart(g) {
-  if (!A || !A.narrStart) { toast(L('Naratorul merge doar în aplicația de pe telefon', 'The narrator only works in the phone app')); return; }
+  if (!NR || !NR.narrStart) { toast(L('Naratorul merge doar în aplicația de pe telefon', 'The narrator only works in the phone app')); return; }
   if (TTS.on) ttsStop();
   const r = ref(g); NARR.on = true; narrPrep(r.b, r.c); NARR.seekTo = r.v; NARR.startV = r.v;
   if (narrVer(NARR.lang).ab === 'EDCR' && r.b < 39) toast(L('EDCR are audio doar pentru Noul Testament · se folosește VDC', 'EDCR audio is New Testament only · using VDC'));
   if (mode !== 'read' || curG() !== g) setMode('read', g); else refresh();
-  A.narrStart(narratorUrl(g, NARR.lang));
+  NR.narrStart(narratorUrl(g, NARR.lang));
   toast(L('🎧 Se pornește naratorul…', '🎧 Starting the narrator…'));
 }
-function narrStop() { NARR.on = false; try { A && A.narrStop && A.narrStop(); } catch (e) {} refresh(); }
+function narrStop() { NARR.on = false; try { NR && NR.narrStop && NR.narrStop(); } catch (e) {} refresh(); }
 window.onNarrFail = why => {
   if (!NARR.on) return; const g = curG(); const url = narratorUrl(g, NARR.lang); narrStop();
   openSheet(L('Naratorul nu a pornit', 'The narrator didn\'t start'), L('<p class="wdef">Nu am reușit să pornesc înregistrarea din YouVersion pentru acest capitol.</p><p class="hint">Verifică internetul și încearcă din nou. Între timp poți asculta cu vocea telefonului, tot aici.', '<p class="wdef">I couldn\'t start the YouVersion recording for this chapter.</p><p class="hint">Check your internet and try again. Meanwhile you can listen with the phone\'s voice, right here.') + (why ? ' (cod: ' + esc(String(why)) + ')' : '') + L('</p><button class="btn" id="nre">Încearcă din nou</button><button class="btn ghost" id="ntts">', '</p><button class="btn" id="nre">Try again</button><button class="btn ghost" id="ntts">') + I.speaker + L(' Ascultă cu vocea telefonului</button>', ' Listen with the phone\'s voice</button>'), body => {
@@ -331,14 +332,14 @@ window.onNarr = (t, d, playing, ended) => {
   if (!NARR.on) return;
   if (d > 0) { if (NARR.loading) { NARR.loading = false; toast('🎧 ' + BK[NARR.lang][NARR.b] + ' ' + (NARR.c + 1)); } NARR.d = d; }
   if (!NARR.d) return;
-  if (NARR.seekTo > 0) { const st = narrTime(NARR.seekTo); NARR.seekTo = -1; if (NARR.tim) NARR.startV = 0; A.narrSeek(st); NARR.idx = narrIdxAt(st); return; }
+  if (NARR.seekTo > 0) { const st = narrTime(NARR.seekTo); NARR.seekTo = -1; if (NARR.tim) NARR.startV = 0; NR.narrSeek(st); NARR.idx = narrIdxAt(st); return; }
   NARR.seekTo = -1;
   if (ended || (NARR.d && t >= NARR.d - 0.3 && !playing)) { // next chapter
     if (SLEEP.on && SLEEP.chap > 0 && --SLEEP.left <= 0) { sleepEnd(); return; }
     let b = NARR.b, c = NARR.c + 1; if (c >= VC[b].length) { b++; c = 0; }
     if (b >= NB) { narrStop(); return; }
     narrPrep(b, c); const g = G(b, c, 0); NARR.auto = true; setMode('read', g); NARR.auto = false;
-    A.narrStart(narratorUrl(g, NARR.lang)); return;
+    NR.narrStart(narratorUrl(g, NARR.lang)); return;
   }
   const idx = narrIdxAt(t); if (idx === NARR.idx) return; NARR.idx = idx;
   const target = NARR.base + idx; const cg = curG(); if (target === cg) return;
@@ -372,7 +373,7 @@ function openSleep(push) {
     '<div class="sec">' + L('Oprește după', 'Stop after') + '</div><div class="chips sl-dur">' +
       [15, 30, 45, 60, 90].map(m => opt('mn', m, m + ' min')).join('') + [1, 2, 3].map(c => opt('ch', c, c + (c === 1 ? L(' capitol', ' chapter') : L(' capitole', ' chapters')))).join('') + '</div>' +
     '<div class="row"><span>' + L('Ecran întunecat cu versetul', 'Dark screen with the verse') + '<br><small class="muted">' + L('Doar versetul curent, foarte discret', 'Only the current verse, very dim') + '</small></span><button class="sw ' + (P.dim ? 'on' : '') + '" id="slDim"></button></div>' +
-    '<p class="hint">' + (WEB ? L('Pe iPhone citirea se face cu vocea telefonului.', 'On iPhone the phone voice reads.') : L('Ascultă cu naratorul. Sunetul scade încet la final, apoi se oprește.', 'Listens with the narrator. The sound fades out at the end, then stops.')) + ' ' + L('Poți închide ecranul telefonului.', 'You can turn the screen off.') + '</p>' +
+    '<p class="hint">' + (!NR ? L('Pe iPhone citirea se face cu vocea telefonului.', 'On iPhone the phone voice reads.') : L('Ascultă cu naratorul. Sunetul scade încet la final, apoi se oprește.', 'Listens with the narrator. The sound fades out at the end, then stops.')) + ' ' + L('Poți închide ecranul telefonului.', 'You can turn the screen off.') + '</p>' +
     '<button class="btn" id="slGo" style="width:100%;margin-top:6px">' + I.moon + ' ' + (SLEEP.on ? L('Repornește', 'Restart') : L('Pornește', 'Start')) + '</button>';
   openSheet(L('Noapte bună 🌙', 'Good night 🌙'), h, body => {
     const save = () => { S.sleepPref = P; persist(); };
@@ -392,22 +393,22 @@ function sleepStart(P) {
   SLEEP.on = true; SLEEP.chap = P.kind === 'chap' ? P.chap : 0; SLEEP.left = SLEEP.chap;
   SLEEP.until = P.kind === 'min' ? Date.now() + P.min * 60000 : 0;
   clearTimeout(SLEEP.t);
-  if (SLEEP.until) { try { A && A.narrSleep && A.narrSleep(P.min * 60000); } catch (e) {} SLEEP.t = setTimeout(() => { if (SLEEP.on && (WEB || !NARR.on || !A || !A.narrSleep)) sleepEnd(); }, P.min * 60000 + 1500); }
+  if (SLEEP.until) { try { NR && NR.narrSleep && NR.narrSleep(P.min * 60000); } catch (e) {} SLEEP.t = setTimeout(() => { if (SLEEP.on && (!NR || !NARR.on || !NR.narrSleep)) sleepEnd(); }, P.min * 60000 + 1500); }
   if (S.lang === 'both') { S.lang = 'ro'; persist(); }
   setMode('read', g);
-  if (WEB || !A || !A.narrStart) ttsStart(); else narrStart(g);
+  if (!NR || !NR.narrStart) ttsStart(); else narrStart(g);
   hap(1); remLearn('sleep'); if (P.dim) sleepScreen(true); try { window.__awakePoke && __awakePoke(); } catch (e) {}
   clearInterval(SLEEP.iv); SLEEP.iv = setInterval(sleepTick, 1000); sleepTick();
 }
 function sleepExtend(min) {
   if (!SLEEP.on) return; if (!SLEEP.until) { SLEEP.left += 1; toast(L('+1 capitol', '+1 chapter')); return; }
   SLEEP.until += min * 60000; const ms = SLEEP.until - Date.now();
-  try { A && A.narrSleep && A.narrSleep(ms); } catch (e) {} clearTimeout(SLEEP.t); SLEEP.t = setTimeout(() => { if (SLEEP.on && (WEB || !NARR.on)) sleepEnd(); }, ms + 1500);
+  try { NR && NR.narrSleep && NR.narrSleep(ms); } catch (e) {} clearTimeout(SLEEP.t); SLEEP.t = setTimeout(() => { if (SLEEP.on && (!NR || !NARR.on)) sleepEnd(); }, ms + 1500);
   toast('+' + min + ' min'); sleepTick();
 }
 function sleepEnd(manual) {
   SLEEP.on = false; clearTimeout(SLEEP.t); clearInterval(SLEEP.iv);
-  try { A && A.narrSleep && A.narrSleep(0); } catch (e) {}
+  try { NR && NR.narrSleep && NR.narrSleep(0); } catch (e) {}
   if (NARR.on) narrStop(); if (TTS.on) ttsStop();
   sleepScreen(false); const c = $('#sleepChip'); if (c) c.remove(); sleepBtn();
   if (!manual) toast(L('Noapte bună 🌙', 'Good night 🌙'));
@@ -487,8 +488,8 @@ try { remApply(); if (A && A.streakInfo) A.streakInfo(streak()); if (A && A.read
 function narrUserMoved(g) { // user swiped manually while narrating
   if (!NARR.on || NARR.auto || !NARR.d) return;
   const r = ref(g);
-  if (r.b === NARR.b && r.c === NARR.c) { NARR.idx = r.v; A.narrSeek(narrTime(r.v)); }
-  else { narrPrep(r.b, r.c); NARR.seekTo = r.v; NARR.startV = r.v; A.narrStart(narratorUrl(g, NARR.lang)); }
+  if (r.b === NARR.b && r.c === NARR.c) { NARR.idx = r.v; NR.narrSeek(narrTime(r.v)); }
+  else { narrPrep(r.b, r.c); NARR.seekTo = r.v; NARR.startV = r.v; NR.narrStart(narratorUrl(g, NARR.lang)); }
 }
 
 /* ---------- read aloud (TTS) ---------- */
@@ -996,7 +997,7 @@ function wordTap(t) {
     const x = !err && dMatch(g, w.textContent); if (x && (DICT_E[x.hw] || DICT_H[x.hw])) dictPop(w, x, go, oc); else go(); }))));
 }
 let lpT = 0, lpFired = false;
-feed.addEventListener('touchstart', e => { lpFired = false; clearTimeout(lpT); if (e.target.closest('[data-act=narr]')) lpT = setTimeout(() => { lpFired = true; haptic(); WEB ? openVoicePicker() : openNarrVoices(); }, 550);
+feed.addEventListener('touchstart', e => { lpFired = false; clearTimeout(lpT); if (e.target.closest('[data-act=narr]')) lpT = setTimeout(() => { lpFired = true; haptic(); !NR ? openVoicePicker() : openNarrVoices(); }, 550);
   else if (e.target.closest('[data-act=like]')) lpT = setTimeout(() => { lpFired = true; haptic(); openSaveTo(curG()); }, 550);
   else if (e.target.closest('[data-act=lang]')) lpT = setTimeout(() => { lpFired = true; haptic(); openVersions(); }, 550); }, { passive: true });
 feed.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientY - ty) > 10 || Math.abs(t.clientX - tx) > 10) clearTimeout(lpT); }, { passive: true });
@@ -1038,7 +1039,7 @@ feed.addEventListener('touchend', e => {
 let wheelLock = 0;
 feed.addEventListener('wheel', e => { const n = Date.now(); if (n < wheelLock) return; if (Math.abs(e.deltaY) > 20) { wheelLock = n + 450; go(e.deltaY > 0 ? 1 : -1); } }, { passive: true });
 feed.addEventListener('click', e => { if ('ontouchstart' in window) return; const t = e.target.closest('[data-act]'); if (t) { act(t.dataset.act, t); return; } if (tapTarget(e.target)) return; clearTimeout(tapT); const tg = e.target; tapT = setTimeout(() => wordTap(tg), 300); });
-feed.addEventListener('contextmenu', e => { if (e.target.closest('[data-act=narr]')) { e.preventDefault(); WEB ? openVoicePicker() : openNarrVoices(); } else if (e.target.closest('[data-act=like]')) { e.preventDefault(); openSaveTo(curG()); } else if (e.target.closest('[data-act=lang]')) { e.preventDefault(); openVersions(); } });
+feed.addEventListener('contextmenu', e => { if (e.target.closest('[data-act=narr]')) { e.preventDefault(); !NR ? openVoicePicker() : openNarrVoices(); } else if (e.target.closest('[data-act=like]')) { e.preventDefault(); openSaveTo(curG()); } else if (e.target.closest('[data-act=lang]')) { e.preventDefault(); openVersions(); } });
 feed.addEventListener('dblclick', e => { if (!('ontouchstart' in window)) { clearTimeout(tapT); doubleLike(e.clientX, e.clientY); } });
 document.addEventListener('keydown', e => { if (!$('#sheet').classList.contains('hidden')) return; if (e.key === 'ArrowDown' || e.key === ' ') go(1); if (e.key === 'ArrowUp') go(-1); });
 window.addEventListener('resize', () => { H = window.innerHeight; try { applyTheme(); } catch (e) {} layout(0, false); });
@@ -1080,7 +1081,7 @@ function act(a) {
   else if (a === 'share') share(g);
   else if (a === 'topic') openTopics();
   else if (a === 'more') openMore(g);
-  else if (a === 'narr') { if (NARR.on) narrStop(); else if (TTS.on) ttsStop(); else if (WEB) ttsStart(); else narrStart(g); }
+  else if (a === 'narr') { if (NARR.on) narrStop(); else if (TTS.on) ttsStop(); else if (!NR) ttsStart(); else narrStart(g); }
   else if (a === 'tts') { if (TTS.on) ttsStop(); else ttsStart(); }
   else if (a === 'lang') { S.lang = S.lang === PRI ? SEC : S.lang === SEC ? 'both' : PRI; if (S.lang === 'both' && TTS.on) ttsStop(); else if (TTS.on) { TTS.g = -1; setTimeout(ttsSpeakCur, 50); } persist(); refresh(); toast(S.lang === 'ro' ? L('Română', 'Romanian') + ' · ' + verAbbr('ro') : S.lang === 'en' ? 'English · ' + verAbbr('en') : L('Română + English', 'Romanian + English')); if (!S.verHint) { S.verHint = 1; persist(); setTimeout(() => toast(L('Ține apăsat pe butonul de limbă ca să alegi traducerea', 'Long-press the language button to choose the translation')), 1800); } }
 }
@@ -1101,7 +1102,7 @@ function openMore(g) {
     body.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => {
       const k = b.dataset.mo; hap(0);
       if (k === 'ver') { openVersions(); return; }
-      if (k === 'voice') { WEB ? openVoicePicker() : openNarrVoices(); return; }
+      if (k === 'voice') { !NR ? openVoicePicker() : openNarrVoices(); return; }
       if (k === 'topic') openTopics();
       else if (k === 'save') openSaveTo(g);
       else if (k === 'share') { closeSheet(); share(g); }
@@ -1894,7 +1895,7 @@ let DEX_W = null;
 const HTTP_CB = {};
 window.__httpCb = (id, code, body) => { const f = HTTP_CB[id]; delete HTTP_CB[id]; if (f) f(code, body); };
 function httpGet(url, cb) {
-  if (A && A.httpGet) { const id = 'h' + Date.now() + Math.random().toString(36).slice(2, 6); HTTP_CB[id] = cb; setTimeout(() => { if (HTTP_CB[id]) { delete HTTP_CB[id]; cb(-1, ''); } }, 20000); A.httpGet(url, id); return; }
+  if (NR && NR.httpGet) { const id = 'h' + Date.now() + Math.random().toString(36).slice(2, 6); HTTP_CB[id] = cb; setTimeout(() => { if (HTTP_CB[id]) { delete HTTP_CB[id]; cb(-1, ''); } }, 20000); NR.httpGet(url, id); return; }
   const ac = window.AbortController ? new AbortController() : null; const to = setTimeout(() => ac && ac.abort(), 15000);
   fetch(url, ac ? { signal: ac.signal } : {}).then(r => r.text().then(t => { clearTimeout(to); cb(r.status, t); })).catch(() => { clearTimeout(to); cb(-1, ''); });
 }
