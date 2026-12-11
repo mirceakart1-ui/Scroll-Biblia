@@ -42,8 +42,9 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" $P || true
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
           # play the narrator with the silent switch on and in the background
-          sed -i '' 's/^import UIKit/import UIKit\nimport AVFoundation/' App/AppDelegate.swift
-          sed -i '' 's/        \/\/ Override point for customization after application launch./        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)/' App/AppDelegate.swift
+          sed -i '' 's/^import UIKit/import UIKit\nimport AVFoundation\nimport AppIntents\nimport UserNotifications/' App/AppDelegate.swift
+          sed -i '' 's/        \/\/ Override point for customization after application launch./        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio); UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }/' App/AppDelegate.swift
+          cat ../../native/SBGate.swift >> App/AppDelegate.swift
           grep -n "AVAudioSession" App/AppDelegate.swift || echo "WARN: audio session line not inserted"
       - name: Build (unsigned)
         working-directory: ios-app/ios/App

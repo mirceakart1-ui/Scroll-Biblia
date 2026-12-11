@@ -13,8 +13,37 @@
     for (var j in o) walk(o[j], acc, d + 1);
   }
   function stopAll() { gen++; clearInterval(iv); clearInterval(fade); clearTimeout(sleepT); if (au) { try { au.pause(); au.src = ''; } catch (e) {} } au = null; }
+  /* ---- blocking through Shortcuts: the native App Intents read gateCfg/gateUnlock and write gateState (UserDefaults via Preferences) ---- */
+  var P = function () { return C.Plugins && C.Plugins.Preferences; };
+  var GS = {}; try { GS = JSON.parse(localStorage.getItem('sbGateState') || '{}'); } catch (e) {}
+  function pset(k, v) { try { P() && P().set({ key: k, value: v }); } catch (e) {} }
+  function loadState(then) {
+    try { P().get({ key: 'gateState' }).then(function (r) { try { GS = JSON.parse(r.value || '{}') || {}; localStorage.setItem('sbGateState', JSON.stringify(GS)); } catch (e) {} then && then(); }); } catch (e) { then && then(); }
+  }
+  var NAMES = { ig: 'Instagram', tt: 'TikTok', yt: 'YouTube', fb: 'Facebook' };
+  var URLS = { ig: 'instagram://app', tt: 'snssdk1233://', yt: 'youtube://', fb: 'fb://' };
+  function checkPending() {
+    loadState(function () {
+      var p = GS.pending; if (!p || !p.t) return; var ack = +localStorage.getItem('sbGateAck') || 0;
+      if (p.t <= ack || Date.now() / 1000 - p.t > 600) return;
+      localStorage.setItem('sbGateAck', String(p.t));
+      var go = function () {
+        var hard = 0; try { hard = (JSON.parse(localStorage.getItem('scrollBiblia.v1') || '{}').gate || {}).hard || 0; } catch (e) {}
+        if (hard > Date.now()) { window.sbToast && sbToast('🔒 ' + (NAMES[p.app] || p.app) + ' – blocare totală'); return; }
+        window.startGate ? startGate(p.app, NAMES[p.app] || p.app) : setTimeout(go, 400);
+      };
+      go();
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkPending(); });
+  window.addEventListener('load', function () { setTimeout(checkPending, 600); });
   window.SBNative = {
     ios: true,
+    setGateCfg: function (cfg) { pset('gateCfg', JSON.stringify(cfg)); },
+    unlock: function (min) { pset('gateUnlock', String(Date.now() + min * 60000)); },
+    openApp: function (k) { var u = URLS[k]; if (u) location.href = u; },
+    usedMin: function () { var free = 0; try { free = ((JSON.parse(localStorage.getItem('scrollBiblia.v1') || '{}').gate || {}).freeReset) || 60; } catch (e) {} var ws = GS.ws || 0, now = Date.now() / 1000; if (!ws || (free >= 1440 ? new Date(ws * 1000).toDateString() !== new Date().toDateString() : now - ws >= free * 60)) return 0; return Math.round((GS.used || 0) / 60); },
+    blockStats: function () { var d = new Date(), k = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); return { today: GS.sd === k ? (GS.sn || 0) : 0, total: GS.total || 0 }; },
     httpGet: function (url, id) { http(url).then(function (r) { cb('__httpCb', id, r[0], r[1]); }, function () { cb('__httpCb', id, -1, ''); }); },
     narrStart: function (url) {
       stopAll(); var my = gen;
