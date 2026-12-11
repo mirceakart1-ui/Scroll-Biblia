@@ -1,12 +1,14 @@
 (function () {
 'use strict';
-const APP_VER = '9.33';
+const APP_VER = '9.34';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
 const WEB = !A;
 const NR = A || window.SBNative || null; /* narrator + http bridge: Android, or the iPhone app (ios.js) */
-const NOGATE = WEB || !!window.SB_LITE;
+const IOSG = !!(window.SBNative && window.SBNative.ios); /* iPhone app: blocking through Shortcuts automations */
+const GB = A || (IOSG ? window.SBNative : null); /* blocking bridge */
+const NOGATE = (WEB && !IOSG) || !!window.SB_LITE;
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = (window.navigator.standalone === true) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 
@@ -476,7 +478,7 @@ function openReminders() {
     '<p class="hint">' + L('Primești un memento doar dacă nu ai citit încă în ziua respectivă. Orele se potrivesc singure după când citești de obicei: dimineața, după trezire, sau spre seară, după lucru. Dacă citești dimineața, nu mai primești mementoul de seară.', 'You only get a reminder if you have not read yet that day. The times adapt to when you usually read: in the morning after you wake up, or towards evening after work. If you read in the morning, you will not get the evening one.') + '</p>' +
     line('☀️', L('Dimineața', 'Morning'), r.m, r.m.learned ? L('după ora la care citești de obicei', 'after your usual reading time') : L('implicit, până învăț obiceiul tău', 'default, until I learn your habit')) +
     line('🏠', L('După lucru', 'After work'), r.e, r.e.learned ? L('după ora la care citești de obicei', 'after your usual reading time') : L('implicit, până învăț obiceiul tău', 'default, until I learn your habit')) +
-    (NOGATE ? '' : line('📱', L('Mai mult scroll decât Biblie', 'More scrolling than Bible'), { on: on, t: L('automat', 'auto') }, L('dacă azi ai stat cu cel puțin 10 minute mai mult pe Instagram, TikTok, YouTube sau Facebook decât în Biblie (max. 2 pe zi), chiar dacă ai citit deja', 'if today you spent at least 10 minutes more on Instagram, TikTok, YouTube or Facebook than in the Bible (max. 2 a day), even if you already read'))) +
+    ((NOGATE || IOSG) ? '' : line('📱', L('Mai mult scroll decât Biblie', 'More scrolling than Bible'), { on: on, t: L('automat', 'auto') }, L('dacă azi ai stat cu cel puțin 10 minute mai mult pe Instagram, TikTok, YouTube sau Facebook decât în Biblie (max. 2 pe zi), chiar dacă ai citit deja', 'if today you spent at least 10 minutes more on Instagram, TikTok, YouTube or Facebook than in the Bible (max. 2 a day), even if you already read'))) +
     line('🌙', L('Noapte bună', 'Good night'), r.n, r.n.on ? L('înainte de ora la care pornești de obicei timerul de somn', 'before you usually start the sleep timer') : L('pornește singur după ce folosești timerul de somn', 'turns on by itself once you use the sleep timer')) +
     '<p class="hint">' + L('Seria (zile la rând) se resetează dacă sari o zi.', 'Your streak resets if you skip a day.') + '</p>';
   openSheet(L('Mementouri de citire', 'Reading reminders'), h, body => {
@@ -1061,6 +1063,7 @@ function applyA11y() {
 }
 applyA11y();
 function toastUndo(m, undo) { const t = $('#toast'); t.innerHTML = '<span></span> <button class="tundo">' + L('Anulează', 'Undo') + '</button>'; t.firstChild.textContent = m; t.classList.add('show', 'act'); clearTimeout(t._t); const hide = () => { t.classList.remove('show', 'act'); }; t.querySelector('.tundo').onclick = () => { undo(); hide(); }; t._t = setTimeout(hide, 5000); }
+window.sbToast = m => toast(m);
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('act'); t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1600); }
 function curG() { const it = itemAt(cur()); return it ? it.g : 0; }
 function refresh() { slots.forEach(s => s._key = null); layout(0, false); }
@@ -2334,17 +2337,24 @@ function openPlanDetail(id) {
 /* ---------- scroll gate: read N verses before short-video apps ---------- */
 S.gate = Object.assign({ on: false, n: 5, min: 10, apps: ['tt', 'yt', 'igr'], free: 5, freeReset: 60 }, S.gate || {});
 if (!S.gate.v2) { const m = { tt: 'ttf', ig: 'igf', igr: 'igf', fb: 'fbf' }; S.gate.apps = [...new Set(S.gate.apps.map(k => m[k] || k))]; S.gate.v2 = 1; }
-const GATE_GROUPS = [
+const GATE_GROUPS = IOSG ? [ /* iPhone: only the whole app can be blocked */
+  ['ig', 'Instagram', [['', L('Oprit', 'Off')], ['ig', L('Blocată', 'Blocked')]]],
+  ['tt', 'TikTok', [['', L('Oprit', 'Off')], ['tt', L('Blocată', 'Blocked')]]],
+  ['yt', 'YouTube', [['', L('Oprit', 'Off')], ['yt', L('Blocată', 'Blocked')]]],
+  ['fb', 'Facebook', [['', L('Oprit', 'Off')], ['fb', L('Blocată', 'Blocked')]]]
+] : [
   ['tt', 'TikTok', [['', L('Oprit', 'Off')], ['ttf', T('Feed')], ['tt', L('Toată', 'Whole app')]]],
   ['ig', 'Instagram', [['', L('Oprit', 'Off')], ['igr', T('Reels')], ['igf', T('Feed')], ['ig', L('Toată', 'Whole app')]]],
   ['yt', 'YouTube', [['', L('Oprit', 'Off')], ['yt', T('Shorts')]]],
   ['fb', 'Facebook', [['', L('Oprit', 'Off')], ['fbf', T('Feed')], ['fb', L('Toată', 'Whole app')]]]
 ];
+if (IOSG && !S.gate.ios) { S.gate.apps = [...new Set(S.gate.apps.map(k => k.slice(0, 2)))]; S.gate.ios = 1; }
 const MODE_DESC = { '': L('Neverificat', 'Not watched'), ttf: L('Scroll blocat · mesajele libere', 'Scrolling blocked · messages open'), tt: L('Toată aplicația blocată', 'Whole app blocked'), igr: L('Doar Reels blocat', 'Only Reels blocked'), igf: L('Feed, Reels, Explore blocate · mesajele libere', 'Feed, Reels, Explore blocked · messages open'), ig: L('Toată aplicația blocată', 'Whole app blocked'), yt: L('Doar Shorts blocat', 'Only Shorts blocked'), fbf: L('Scroll în feed blocat', 'Feed scrolling blocked'), fb: L('Toată aplicația blocată', 'Whole app blocked') };
 const groupMode = gr => (GATE_GROUPS.find(x => x[0] === gr)[2].map(o => o[0]).find(k => k && S.gate.apps.includes(k))) || '';
 function setGroupMode(gr, k) { const ks = GATE_GROUPS.find(x => x[0] === gr)[2].map(o => o[0]); S.gate.apps = S.gate.apps.filter(a => !ks.includes(a)); if (k) S.gate.apps.push(k); persist(); syncGate(); }
 const GATE_APPS = [['tt', 'TikTok'], ['yt', L('YouTube – doar Shorts', 'YouTube – Shorts only')], ['igr', L('Instagram – doar Reels', 'Instagram – Reels only')], ['ig', L('Instagram – toată aplicația', 'Instagram – whole app')], ['fb', 'Facebook']];
-function syncGate() { try { A && A.setGate && A.setGate(!!S.gate.on, S.gate.apps.join(','), S.gate.n, S.gate.min); A && A.setFree && A.setFree(S.gate.free, S.gate.freeReset); } catch (e) {} }
+function syncGate() { try { if (IOSG) { GB.setGateCfg({ on: !!S.gate.on, apps: S.gate.apps, n: S.gate.n, min: S.gate.min, free: S.gate.free, freeReset: S.gate.freeReset, hard: S.gate.hard || 0 }); return; } A && A.setGate && A.setGate(!!S.gate.on, S.gate.apps.join(','), S.gate.n, S.gate.min); A && A.setFree && A.setFree(S.gate.free, S.gate.freeReset); } catch (e) {} }
+if (IOSG) setTimeout(syncGate, 300);
 let GT = null, gateTimer = 0;
 window.startGate = function (pkg, name) {
   closeSheet(); closePlans();
@@ -2357,7 +2367,7 @@ function renderGate() {
   if (GT.done) {
     el.className = 'done';
     el.innerHTML = '<span class="gt1">✓ ' + esc(GT.name) + L(' deblocat ', ' unlocked ') + S.gate.min + L(' min</span><button class="gbtn" id="gOpen">Deschide</button><button class="gx" id="gStay">✕</button>', ' min</span><button class="gbtn" id="gOpen">Open</button><button class="gx" id="gStay">✕</button>');
-    $('#gOpen').onclick = () => { const p = GT.pkg; GT = null; renderGate(); A && A.openApp(p); };
+    $('#gOpen').onclick = () => { const p = GT.pkg; GT = null; renderGate(); GB && GB.openApp(p); };
     $('#gStay').onclick = () => { GT = null; renderGate(); };
     return;
   }
@@ -2373,7 +2383,7 @@ function gateTick() {
     if (!GT || GT.done || cur() !== k || mode !== m || sheetOpen()) return;
     const g = curG(); if (GT.seen.has(g)) return;
     GT.seen.add(g); GT.count++; haptic();
-    if (GT.count >= GT.need) { GT.done = true; S.gate.unl = S.gate.unl || {}; S.gate.unl[today()] = (S.gate.unl[today()] || 0) + 1; persist(); try { A && A.unlock(S.gate.min); } catch (e) {} }
+    if (GT.count >= GT.need) { GT.done = true; S.gate.unl = S.gate.unl || {}; S.gate.unl[today()] = (S.gate.unl[today()] || 0) + 1; persist(); try { GB && GB.unlock(S.gate.min); } catch (e) {} }
     renderGate();
   }, 3000);
 }
@@ -2402,8 +2412,8 @@ function mountGateSettings(body) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateBlockBtn(); if (sheetStack.length && sheetStack[sheetStack.length - 1].title === L('Blocare', 'Blocking') && sheetOpen()) { sheetStack.pop(); openBlock(); } } if (!document.hidden && !$('#sheet').classList.contains('hidden') && sheetStack.length && sheetStack[sheetStack.length - 1].title === L('Setări', 'Settings')) { sheetStack.pop(); openSettings(); } });
 
 /* ---------- quick block button ---------- */
-function hardUntil() { try { return A && A.hardUntil ? +A.hardUntil() : (S.gate.hard || 0); } catch (e) { return S.gate.hard || 0; } }
-function setHard(t) { S.gate.hard = t; persist(); try { A && A.setHardBlock && A.setHardBlock(t); } catch (e) {} updateBlockBtn(); }
+function hardUntil() { try { return IOSG ? (S.gate.hard || 0) : A && A.hardUntil ? +A.hardUntil() : (S.gate.hard || 0); } catch (e) { return S.gate.hard || 0; } }
+function setHard(t) { S.gate.hard = t; persist(); try { A && A.setHardBlock && A.setHardBlock(t); IOSG && syncGate(); } catch (e) {} updateBlockBtn(); }
 const hhmm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 function updateBlockBtn() {
   const b = $('#btnBlock'); if (!b) return;
@@ -2429,7 +2439,7 @@ function openTimePick(cb) {
     body.querySelector('#tok').onclick = () => { const [H, M] = (body.querySelector('#tv').value || '23:59').split(':').map(Number); const t = new Date(); t.setHours(H, M, 0, 0); if (t.getTime() <= Date.now()) t.setDate(t.getDate() + 1); sheetStack.pop(); cb(t.getTime()); };
   }, true);
 }
-function blockStats() { try { return A && A.blockStats ? JSON.parse(A.blockStats()) : { today: 0, total: 0 }; } catch (e) { return { today: 0, total: 0 }; } }
+function blockStats() { try { return IOSG ? GB.blockStats() : A && A.blockStats ? JSON.parse(A.blockStats()) : { today: 0, total: 0 }; } catch (e) { return { today: 0, total: 0 }; } }
 const APPICON = { fb2: 0, tt: ['♪', '#111', '#25f4ee'], yt: ['▶', '#ff0033', '#fff'], igr: ['◎', 'linear-gradient(45deg,#f9a31f,#e1306c,#833ab4)', '#fff'], ig: ['◎', 'linear-gradient(45deg,#f9a31f,#e1306c,#833ab4)', '#fff'], fb: ['f', '#1877f2', '#fff'] };
 const customBtn = (k, v, presets, u) => '<button data-cust="' + k + '" class="' + (presets.includes(v) ? '' : 'on') + '">' + (presets.includes(v) ? L('✎ Altă', '✎ Other') : '✎ ' + v + u) + '</button>';
 const tile = (svg, bg) => '<span class="tile" style="background:' + bg + '">' + svg + '</span>';
@@ -2451,19 +2461,26 @@ function openBlock() {
   h += GATE_GROUPS.map(([gr, name, opts]) => { const ic = APPICON[gr]; const md = groupMode(gr); return '<div class="brow"><span class="tile app" style="background:' + ic[1] + ';color:' + ic[2] + '">' + ic[0] + '</span><span class="bt"><b>' + name + '</b><small>' + MODE_DESC[md] + '</small></span></div><div class="seg wide">' + opts.map(([k, t]) => '<button data-gmode="' + gr + ':' + k + '" class="' + (md === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div>'; }).join('');
   h += L('<p class="hint">💬 <b>Feed</b> = nu poți da scroll prin postări, Reels sau Explore, dar intri liber la mesaje. Pe ecranul de pauză ai și butonul „Mergi la mesaje”.</p>', '<p class="hint">💬 <b>Feed</b> = you can\'t scroll through posts, Reels or Explore, but messages stay open. The pause screen also has a “Go to messages” button.</p>');
   // rules
-  const fu = (() => { try { return A && A.freeUntil ? +A.freeUntil() : 0; } catch (e) { return 0; } })();
+  const fu = (() => { try { return A && A.freeUntil ? +A.freeUntil() : 0; } catch (e) { return 0; } })(); const iosUsed = IOSG ? GB.usedMin() : -1;
   h += L('<div class="sec">Timp liber înainte de blocare</div>', '<div class="sec">Free time before blocking</div>');
-  h += '<div class="brow">' + tile(I.timer, '#4a3a20') + L('<span class="bt"><b>Minute libere</b><small>', '<span class="bt"><b>Free minutes</b><small>') + (S.gate.free ? L('Primești ', 'You get ') + S.gate.free + L(' min, apoi se blochează', ' min, then it blocks') : L('Fără timp liber – se blochează imediat', 'No free time – blocks immediately')) + (fu > Date.now() ? L(' · acum mai ai până la ', ' · you now have until ') + hhmm(fu) : '') + '</small></span></div><div class="seg wide">' + [0, 5, 10, 15, 30].map(m => '<button data-free="' + m + '" class="' + (S.gate.free === m ? 'on' : '') + '">' + (m ? m + T(' min') : L('Deloc', 'None')) + '</button>').join('') + customBtn('free', S.gate.free, [0, 5, 10, 15, 30], T(' min')) + '</div>';
+  h += '<div class="brow">' + tile(I.timer, '#4a3a20') + L('<span class="bt"><b>Minute libere</b><small>', '<span class="bt"><b>Free minutes</b><small>') + (S.gate.free ? L('Primești ', 'You get ') + S.gate.free + L(' min, apoi se blochează', ' min, then it blocks') : L('Fără timp liber – se blochează imediat', 'No free time – blocks immediately')) + (fu > Date.now() ? L(' · acum mai ai până la ', ' · you now have until ') + hhmm(fu) : '') + (iosUsed >= 0 && S.gate.free ? L(' · folosit ', ' · used ') + iosUsed + T(' min') : '') + '</small></span></div><div class="seg wide">' + [0, 5, 10, 15, 30].map(m => '<button data-free="' + m + '" class="' + (S.gate.free === m ? 'on' : '') + '">' + (m ? m + T(' min') : L('Deloc', 'None')) + '</button>').join('') + customBtn('free', S.gate.free, [0, 5, 10, 15, 30], T(' min')) + '</div>';
   h += '<div class="brow">' + tile(I.shuffle, '#3a3560') + L('<span class="bt"><b>Timpul liber revine după</b><small>Cât trebuie să treacă până primești iar minutele libere</small></span></div><div class="seg wide">', '<span class="bt"><b>Free time comes back after</b><small>How long until you get free minutes again</small></span></div><div class="seg wide">') + [[30, '30 min'], [60, L('1 oră', '1 hour')], [180, L('3 ore', '3 hours')], [1440, L('O dată/zi', 'Once a day')]].map(([m, t]) => '<button data-fr="' + m + '" class="' + (S.gate.freeReset === m ? 'on' : '') + '">' + t + '</button>').join('') + customBtn('fr', S.gate.freeReset, [30, 60, 180, 1440], T(' min')) + '</div>';
   h += L('<div class="sec">Reguli de deblocare</div>', '<div class="sec">Unlock rules</div>');
   h += '<div class="brow">' + tile(I.book, '#2f4a3a') + L('<span class="bt"><b>Versete de citit</b><small>Minim 3 secunde pe fiecare</small></span><div class="stepper"><button id="gm">−</button><b>', '<span class="bt"><b>Verses to read</b><small>At least 3 seconds each</small></span><div class="stepper"><button id="gm">−</button><b>') + S.gate.n + '</b><button id="gp">+</button></div></div>';
   h += '<div class="brow">' + tile(I.unlock, '#2b4560') + L('<span class="bt"><b>Deblocare pentru</b><small>După ce ai citit</small></span></div><div class="seg wide">', '<span class="bt"><b>Unlock for</b><small>After you\'ve read</small></span></div><div class="seg wide">') + [5, 10, 15, 30, 60].map(m => '<button data-gmin="' + m + '" class="' + (S.gate.min === m ? 'on' : '') + '">' + m + T(' min</button>')).join('') + customBtn('gmin', S.gate.min, [5, 10, 15, 30, 60], T(' min')) + '</div>';
   // service
+  if (IOSG) {
+    h += L('<div class="sec">Pe iPhone</div>', '<div class="sec">On iPhone</div>');
+    h += '<div class="brow">' + tile(I.timer, '#4a3a20') + L('<span class="bt"><b>Folosit din timpul liber</b><small>', '<span class="bt"><b>Free time used</b><small>') + iosUsed + L(' min din ', ' min of ') + (S.gate.free || 0) + L(' min · se socotește doar cât e aplicația deschisă', ' min · only counted while the app is open') + '</small></span></div>';
+    h += '<button class="brow" id="gshort">' + tile(I.alert, '#3b3560') + L('<span class="bt"><b>Configurează Scurtăturile</b><small>Pași o singură dată pentru fiecare aplicație</small></span><span class="chev">›</span></button>', '<span class="bt"><b>Set up Shortcuts</b><small>One-time steps for each app</small></span><span class="chev">›</span></button>');
+    h += L('<p class="hint">Pe iPhone se blochează toată aplicația. Verificarea se face când o deschizi.</p>', '<p class="hint">On iPhone the whole app is blocked. The check happens when you open it.</p>');
+  } else {
   h += L('<div class="sec">Permisiuni</div>', '<div class="sec">Permissions</div>');
   h += '<button class="brow" id="ga11y">' + tile(I.access, svc ? '#2f4a3a' : '#5a3a20') + L('<span class="bt"><b>Serviciu de accesibilitate</b><small>', '<span class="bt"><b>Accessibility service</b><small>') + (svc ? L('✓ Pornit', '✓ On') : L('Oprit – atinge ca să-l pornești', 'Off – tap to turn it on')) + '</small></span><span class="chev">›</span></button>';
   h += '<button class="brow" id="ginfo">' + tile(I.alert, '#4a4458') + L('<span class="bt"><b>Setări restricționate</b><small>Info aplicație → ⋮ → Permite setările restricționate</small></span><span class="chev">›</span></button>', '<span class="bt"><b>Restricted settings</b><small>App info → ⋮ → Allow restricted settings</small></span><span class="chev">›</span></button>');
   h += '<button class="brow" id="bpriv">' + tile(I.shield, '#2f4a3a') + L('<span class="bt"><b>Ce vede blocarea și ce nu</b><small>Confidențialitate și pași de instalare sigură</small></span><span class="chev">›</span></button>', '<span class="bt"><b>What blocking sees and what it doesn\'t</b><small>Privacy and safe install steps</small></span><span class="chev">›</span></button>');
-  h += L('<p class="hint">„Doar Shorts / doar Reels” depinde de versiunea YouTube/Instagram. Dacă nu prinde, alege Instagram – toată aplicația.</p>', '<p class="hint">“Shorts only / Reels only” depends on the YouTube/Instagram version. If it misses, choose Instagram – whole app.</p>');
+  }
+  if (!IOSG) h += L('<p class="hint">„Doar Shorts / doar Reels” depinde de versiunea YouTube/Instagram. Dacă nu prinde, alege Instagram – toată aplicația.</p>', '<p class="hint">“Shorts only / Reels only” depends on the YouTube/Instagram version. If it misses, choose Instagram – whole app.</p>');
   openSheet(L('Blocare', 'Blocking'), h, body => {
     const re = () => { const y = body.scrollTop; sheetStack.pop(); openBlock(); $('#sheetBody').scrollTop = y; };
     body.querySelector('#bt1').onclick = () => { S.gate.on = !S.gate.on; persist(); syncGate(); updateBlockBtn(); haptic(); toast(S.gate.on ? L('Pauza de la scroll e activă', 'Scroll break is on') : L('Pauza de la scroll e oprită', 'Scroll break is off')); re(); if (S.gate.on && A && A.gateServiceOn && !A.gateServiceOn()) requestA11y(); };
@@ -2491,10 +2508,27 @@ function openBlock() {
     body.querySelector('#gm').onclick = () => { S.gate.n = Math.max(1, S.gate.n - 1); persist(); syncGate(); re(); };
     body.querySelector('#gp').onclick = () => { S.gate.n = Math.min(50, S.gate.n + 1); persist(); syncGate(); re(); };
     body.querySelectorAll('[data-gmin]').forEach(x => x.onclick = () => { S.gate.min = +x.dataset.gmin; persist(); syncGate(); re(); });
-    body.querySelector('#ga11y').onclick = () => requestA11y();
-    body.querySelector('#ginfo').onclick = () => A && A.openAppInfo();
-    body.querySelector('#bpriv').onclick = () => openPrivacy();
+    const qa = s => body.querySelector(s); qa('#ga11y') && (qa('#ga11y').onclick = () => requestA11y());
+    qa('#ginfo') && (qa('#ginfo').onclick = () => A && A.openAppInfo());
+    qa('#bpriv') && (qa('#bpriv').onclick = () => openPrivacy());
+    qa('#gshort') && (qa('#gshort').onclick = () => openShortcutsGuide());
   }, sheetOpen());
+}
+function openShortcutsGuide() {
+  const apps = GATE_GROUPS.filter(g => groupMode(g[0])).map(g => g[1]); const ex = apps[0] || 'Instagram';
+  const st = (n, t, x) => '<div class="sg-step"><b>' + n + '</b><div><div>' + t + '</div>' + (x ? '<small class="muted">' + x + '</small>' : '') + '</div></div>';
+  const h = L('<p class="hint" style="margin-top:0">iPhone-ul nu lasă o aplicație să blocheze alta. De aceea folosim aplicația <b>Scurtături</b> (Shortcuts), care e deja pe telefon. Faci asta o singură dată pentru fiecare aplicație blocată', '<p class="hint" style="margin-top:0">iPhone doesn\'t let one app block another, so we use the built-in <b>Shortcuts</b> app. You do this once for each blocked app') + (apps.length ? ': <b>' + apps.join(', ') + '</b>' : '') + '.</p>' +
+    L('<div class="sec">1 · Când se deschide</div>', '<div class="sec">1 · When it opens</div>') +
+    st(1, L('Deschide <b>Scurtături</b> → jos <b>Automatizare</b> → <b>+</b> (Automatizare nouă)', 'Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b>')) +
+    st(2, L('Alege <b>Aplicație</b> → Aplicație: <b>', 'Choose <b>App</b> → App: <b>') + ex + L('</b> → bifează doar <b>Este deschisă</b> → <b>Rulează imediat</b> → Următorul', '</b> → tick only <b>Is Opened</b> → <b>Run Immediately</b> → Next')) +
+    st(3, L('<b>Automatizare nouă goală</b> → Adaugă acțiunea <b>Scroll Biblia → Aplicație deschisă</b> și alege <b>', '<b>New Blank Automation</b> → add <b>Scroll Biblia → App opened</b> and pick <b>') + ex + '</b>', L('Dacă nu apare Scroll Biblia în listă, deschide o dată aplicația și încearcă din nou.', 'If Scroll Biblia isn\'t listed, open the app once and try again.')) +
+    st(4, L('Adaugă <b>Dacă</b> (If): <b>Rezultat</b> · <b>este</b> · <b>Adevărat</b>', 'Add <b>If</b>: <b>Result</b> · <b>is</b> · <b>True</b>')) +
+    st(5, L('În interiorul lui Dacă adaugă <b>Deschide aplicația → Scroll Biblia</b> → Gata', 'Inside If add <b>Open App → Scroll Biblia</b> → Done')) +
+    L('<div class="sec">2 · Când se închide</div>', '<div class="sec">2 · When it closes</div>') +
+    st(6, L('Încă o automatizare: <b>Aplicație → ', 'Another automation: <b>App → ') + ex + L('</b> → doar <b>Este închisă</b> → <b>Rulează imediat</b>', '</b> → only <b>Is Closed</b> → <b>Run Immediately</b>')) +
+    st(7, L('Acțiunea <b>Scroll Biblia → Aplicație închisă</b> → <b>', 'Action <b>Scroll Biblia → App closed</b> → <b>') + ex + L('</b> → Gata', '</b> → Done'), L('Așa se socotesc doar minutele cât aplicația e deschisă.', 'This way only the minutes while the app is open are counted.')) +
+    L('<p class="hint">Repetă pașii pentru fiecare aplicație. Când minutele libere se termină, la următoarea deschidere ajungi aici, citești versetele și apeși „Deschide”.</p>', '<p class="hint">Repeat for each app. When the free minutes run out, the next time you open it you land here, read the verses and tap “Open”.</p>');
+  openSheet(L('Scurtături pentru blocare', 'Shortcuts for blocking'), h, null, true);
 }
 
 
@@ -2601,9 +2635,9 @@ function openPrivacy() {
   h += L('<div class="sec">Ce folosește aplicația și de ce</div>', '<div class="sec">What the app uses and why</div>');
   h += row(I.book, '#2f4a3a', L('Date salvate local', 'Data stored locally'), L('Versete salvate, progres, planuri, setări – doar pe acest telefon', 'Saved verses, progress, plans, settings – only on this phone'));
   h += row(I.headphones, '#2b4560', L('Internet – doar pentru narator', 'Internet – only for the narrator'), L('Restul aplicației merge offline', 'The rest of the app works offline'));
-  if (!NOGATE) h += row(I.access, svc ? '#2f4a3a' : '#4a4458', L('Accesibilitate – opțional', 'Accessibility – optional') + (svc ? L(' · pornit', ' · on') : L(' · oprit', ' · off')), L('Doar pentru blocarea Reels/Shorts/feed. Nu citește mesaje, nu trimite nimic.', 'Only for blocking Reels/Shorts/feed. Doesn\'t read messages, sends nothing.'));
-  if (!NOGATE) h += row(I.speaker, '#3a3560', L('Sunet', 'Sound'), L('Oprește temporar sunetul când apare ecranul de pauză', 'Mutes sound briefly while the pause screen shows'));
-  if (!NOGATE) {
+  if (!NOGATE && !IOSG) h += row(I.access, svc ? '#2f4a3a' : '#4a4458', L('Accesibilitate – opțional', 'Accessibility – optional') + (svc ? L(' · pornit', ' · on') : L(' · oprit', ' · off')), L('Doar pentru blocarea Reels/Shorts/feed. Nu citește mesaje, nu trimite nimic.', 'Only for blocking Reels/Shorts/feed. Doesn\'t read messages, sends nothing.'));
+  if (!NOGATE && !IOSG) h += row(I.speaker, '#3a3560', L('Sunet', 'Sound'), L('Oprește temporar sunetul când apare ecranul de pauză', 'Mutes sound briefly while the pause screen shows'));
+  if (!NOGATE && !IOSG) {
   h += L('<div class="sec">Pași de instalare sigură</div><ol class="steps2">', '<div class="sec">Safe install steps</div><ol class="steps2">') +
     L('<li><b>„Instalare din surse necunoscute”</b> – Android întreabă dacă aplicația din care deschizi fișierul (ex. Fișierele mele) poate instala. Apasă <i>Setări → Permite</i>. După instalare poți retrage permisiunea.</li>', '<li><b>“Install unknown apps”</b> – Android asks whether the app you open the file from (e.g. My Files) may install. Tap <i>Settings → Allow</i>. After installing you can revoke the permission.</li>') +
     L('<li><b>Play Protect: „Aplicație nescanată”</b> – apare la orice aplicație din afara magazinului. Alege <i>Trimite pentru scanare</i> (ajută ca alerta să nu mai apară) sau <i>Mai multe detalii → Instalează oricum</i>.</li>', '<li><b>Play Protect: “Unscanned app”</b> – shows for any app from outside the store. Choose <i>Send for scanning</i> (helps the alert stop appearing) or <i>More details → Install anyway</i>.</li>') +

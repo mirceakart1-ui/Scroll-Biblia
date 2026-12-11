@@ -1287,3 +1287,7 @@ html.day .card[data-bg=mount] .ref,html.day .card[data-bg=ocean] .ref,html.day .
 .card[data-bg=ocean] .bgx svg,html.day .card[data-bg=ocean] .bgx svg,html.day .oc-svg,html.day .card[data-bg=mount] .bgx svg{opacity:1}
 html:not(.day) .card[data-bg=mount] .bgx svg{opacity:.5}
 .gl-svg,html.day .gl-svg{opacity:1}
+.sg-step{display:flex;gap:12px;align-items:flex-start;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sg-step>b{flex:0 0 26px;height:26px;border-radius:50%;background:var(--acc,#f5c451);color:#1b1b1b;display:grid;place-items:center;font-size:13px}
+.sg-step small{display:block;margin-top:3px}
+html.day .sg-step{border-color:rgba(0,0,0,.07)}
