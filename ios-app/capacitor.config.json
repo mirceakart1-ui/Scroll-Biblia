@@ -1,0 +1,8 @@
+{
+  "appId": "ro.olar.scrollbiblia",
+  "appName": "Scroll Biblia",
+  "webDir": "www",
+  "backgroundColor": "#0b0d12",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "limitsNavigationsToAppBoundDomains": false },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
