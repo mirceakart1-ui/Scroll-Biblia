@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.34';
+const APP_VER = '9.35';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -317,7 +317,8 @@ function narrStart(g) {
   if (TTS.on) ttsStop();
   const r = ref(g); NARR.on = true; narrPrep(r.b, r.c); NARR.seekTo = r.v; NARR.startV = r.v;
   if (narrVer(NARR.lang).ab === 'EDCR' && r.b < 39) toast(L('EDCR are audio doar pentru Noul Testament · se folosește VDC', 'EDCR audio is New Testament only · using VDC'));
-  if (mode !== 'read' || curG() !== g) setMode('read', g); else refresh();
+  if (mode === T('plan')) refresh(); /* reading plan: stay in the plan, the narrator follows its verses */
+  else if (mode !== 'read' || curG() !== g) setMode('read', g); else refresh();
   NR.narrStart(narratorUrl(g, NARR.lang));
   toast(L('🎧 Se pornește naratorul…', '🎧 Starting the narrator…'));
 }
@@ -340,13 +341,25 @@ window.onNarr = (t, d, playing, ended) => {
     if (SLEEP.on && SLEEP.chap > 0 && --SLEEP.left <= 0) { sleepEnd(); return; }
     let b = NARR.b, c = NARR.c + 1; if (c >= VC[b].length) { b++; c = 0; }
     if (b >= NB) { narrStop(); return; }
+    if (mode === T('plan') && S.plan) { /* next chapter of the plan (plans can jump between books) */
+      const pd = planData(S.plan), from = PL.base + PL.i; let ix = -1;
+      for (let i = Math.max(0, from); i < pd.verses.length; i++) { const r = ref(pd.verses[i]); if (r.b !== NARR.b || r.c !== NARR.c) { ix = i; break; } }
+      if (ix < 0) { narrStop(); return; }
+      const g = pd.verses[ix], r = ref(g); narrPrep(r.b, r.c); NARR.seekTo = r.v; NARR.startV = r.v;
+      NARR.auto = true; PL = { base: ix, i: 0 }; refresh(); onShown(); NARR.auto = false;
+      NR.narrStart(narratorUrl(g, NARR.lang)); return;
+    }
     narrPrep(b, c); const g = G(b, c, 0); NARR.auto = true; setMode('read', g); NARR.auto = false;
     NR.narrStart(narratorUrl(g, NARR.lang)); return;
   }
   const idx = narrIdxAt(t); if (idx === NARR.idx) return; NARR.idx = idx;
   const target = NARR.base + idx; const cg = curG(); if (target === cg) return;
   NARR.auto = true;
-  if (mode === 'read' && target === cg + 1) go(1); else { RD = { base: target, i: 0 }; if (mode !== 'read') setMode('read', target); else { refresh(); onShown(); } }
+  if (mode === T('plan') && S.plan) {
+    const nx = itemAt(cur() + 1);
+    if (nx && nx.g === target) go(1);
+    else { const pd = planData(S.plan), from = PL.base + PL.i; for (let i = Math.max(0, from - 5); i < Math.min(pd.verses.length, from + 200); i++) if (pd.verses[i] === target) { PL = { base: i, i: 0 }; refresh(); onShown(); break; } }
+  } else if (mode === 'read' && target === cg + 1) go(1); else { RD = { base: target, i: 0 }; if (mode !== 'read') setMode('read', target); else { refresh(); onShown(); } }
   NARR.auto = false;
 };
 /* ---------- Good night: listen with a sleep timer ---------- */
@@ -1126,7 +1139,7 @@ function share(g) {
 
 /* ---------- modes ---------- */
 function setMode(m, g) {
-  if (NARR.on && m !== 'read' && !NARR.auto) narrStop();
+  if (NARR.on && m !== 'read' && m !== T('plan') && !NARR.auto) narrStop();
   const prevMode = mode; mode = m;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   if (m === 'read') { RD = { base: g != null ? g : (S.readPos || 0), i: 0 }; }
