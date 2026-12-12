@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.38';
+const APP_VER = '9.39';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -337,7 +337,8 @@ function narrCount(from, to) {
   for (let i = from; i < to; i++) { const g = NARR.base + i; if (g >= 0 && g < TOTAL) countRead(g); }
 }
 function narrMeta() {
-  try { if (!NR || !NR.narrMeta) return; const v = Math.max(0, NARR.idx) + 1; NR.narrMeta(BK[NARR.lang === 'en' ? 'en' : 'ro'][NARR.b] + ' ' + (NARR.c + 1), L('Versetul ', 'Verse ') + v + ' · ' + narrVer(NARR.lang).ab); } catch (e) {}
+  try { if (!NR || !NR.narrMeta) return; const v = Math.max(0, NARR.idx) + 1; const bi = (window.BOOK_INFO || [])[NARR.b]; NR.narrMeta(BK[NARR.lang === 'en' ? 'en' : 'ro'][NARR.b] + ' ' + (NARR.c + 1), L('Versetul ', 'Verse ') + v + ' · ' + narrVer(NARR.lang).ab);
+    if (NR.narrArt && bi && S.bookArt !== 0 && NARR.artB !== NARR.b) { NARR.artB = NARR.b; NR.narrArt(bi[0], (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888888', BK[NARR.lang === 'en' ? 'en' : 'ro'][NARR.b]); } } catch (e) {}
 }
 window.narrStopFromNotif = () => { NARR.on = false; refresh(); };
 /* ⏮ / ⏭ from the notification, lock screen or headphones: previous / next verse */
@@ -811,6 +812,8 @@ const TABF = () => Math.min(innerWidth, innerHeight) >= 600 ? 1.4 : 1;
 function fontFor(len) { const base = len < 70 ? 25 : len < 130 ? 22 : len < 200 ? 19.5 : len < 280 ? 18 : 16.5; return Math.round(base * (S.vfs || 1) * TABF()) + 'px'; }
 /* ---------- book infographics (narrator + reading plan) ---------- */
 const bookCtx = () => NARR.on || mode === T('plan');
+function bookTile(b, cls) { const bi = (window.BOOK_INFO || [])[b]; if (!bi || S.bookArt === 0) return ''; return '<span class="' + (cls || 'pd-art') + '" style="--bc:' + ((window.BOOK_SECT_COLOR || {})[bi[1]] || '#888') + '" title="' + esc(BK.ro[b]) + '">' + bi[0] + '</span>'; }
+function dayArt(pd, d) { const a = pd.dayStart[d], e = d + 1 < pd.days.length ? pd.dayStart[d + 1] - 1 : pd.verses.length - 1; const b1 = ref(pd.verses[a]).b, b2 = ref(pd.verses[e]).b; return '<span class="pd-arts">' + bookTile(b1) + (b2 !== b1 ? bookTile(b2) : '') + '</span>'; }
 function bookArtOn() { return S.bookArt !== 0 && !!window.BOOK_INFO && bookCtx(); }
 function bookInfoOn() { return S.bookInfo !== 0 && !!window.BOOK_INFO && bookCtx(); }
 function bookArtHtml(b) {
@@ -2377,7 +2380,7 @@ function openPlanDetail(id) {
   const pos = st.pos != null && st.pos > 0 && st.pos < pd.verses.length ? st.pos : null; let posDay = -1; if (pos != null) for (let d = 0; d < pd.days.length; d++) if (pd.dayStart[d] <= pos) posDay = d; else break;
   const posLbl = pos != null ? slabel(pd.verses[pos], l) : '';
   h += '<button class="btn" id="cont">' + I.book + (pos != null ? L(' Continuă de unde ai rămas', ' Continue where you left off') + ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : L(' Continuă cu ziua ', ' Continue with day ') + (pp.next + 1)) + '</button>';
-  h += pd.days.map((day, d) => { const x = dayStat(pd, st, d); const ds = S.plans[id] ? dayStatus(id, d) : (x.done ? 'done' : 'ahead'); return '<div class="pday ' + (x.done ? 'done' : '') + ' st-' + ds + (d === pp.next ? ' next' : '') + '"><button class="chk" data-d="' + d + '">' + (x.done ? '✓' : '') + '</button><button class="pdl" data-go="' + d + L('"><b>Ziua ', '"><b>Day ') + (d + 1) + '</b><span>' + esc(dayLabel(day, l)) + (d === posDay ? ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : '') + '</span>' + (!x.done && x.read ? '<div class="tbar"><i style="width:' + pct(x.read, x.tot) + '%"></i></div>' : '') + '</button></div>'; }).join('');
+  h += pd.days.map((day, d) => { const x = dayStat(pd, st, d); const ds = S.plans[id] ? dayStatus(id, d) : (x.done ? 'done' : 'ahead'); return '<div class="pday ' + (x.done ? 'done' : '') + ' st-' + ds + (d === pp.next ? ' next' : '') + '"><button class="chk" data-d="' + d + '">' + (x.done ? '✓' : '') + '</button><button class="pdl" data-go="' + d + L('"><b>Ziua ', '"><b>Day ') + (d + 1) + '</b><span>' + esc(dayLabel(day, l)) + (d === posDay ? ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : '') + '</span>' + (!x.done && x.read ? '<div class="tbar"><i style="width:' + pct(x.read, x.tot) + '%"></i></div>' : '') + '</button>' + dayArt(pd, d) + '</div>'; }).join('');
   h += L('<button class="btn ghost" id="restart" style="margin-top:16px">Reia planul de la zero</button>', '<button class="btn ghost" id="restart" style="margin-top:16px">Restart the plan</button>');
   openSheet(pd.P.t, h, body => {
     const goDay = d => { closeSheet(); closePlans(); if (S.plan !== id) { S.plan = id; persist(); } setMode(T('plan'), d === posDay && pos != null ? pos : pd.dayStart[d]); };

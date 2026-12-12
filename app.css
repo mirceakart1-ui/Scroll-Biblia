@@ -1324,3 +1324,6 @@ html.day .bi-stats div{background:rgba(0,0,0,.05)}
 .bi-key{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(127,127,127,.2);border-radius:14px;padding:12px 14px;color:inherit;font:inherit}
 .bi-key span{display:block;font-style:italic;line-height:1.45}
 .bi-key small{display:block;margin-top:6px;color:var(--bc);font-weight:600}
+.pd-arts{display:flex;gap:4px;margin-left:auto;flex:0 0 auto}
+.pd-art{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:linear-gradient(145deg,color-mix(in srgb,var(--bc) 55%,#000 10%),color-mix(in srgb,var(--bc) 25%,transparent));border:1px solid color-mix(in srgb,var(--bc) 60%,transparent)}
+.pday.done .pd-arts{opacity:.55}
