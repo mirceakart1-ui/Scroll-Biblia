@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.37';
+const APP_VER = '9.38';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -730,7 +730,7 @@ const PAL = [
   ['#3e1f1f', '#140909', '#b24592', '#f15f79'], ['#1a2a6c', '#0a0f26', '#b21f1f', '#fdbb2d']
 ];
 
-const slots = [-1, 0, 1].map(() => { const el = document.createElement('div'); el.className = 'card'; el.innerHTML = '<div class="blob a"></div><div class="blob b"></div><div class="bgx"></div><div class="motif"></div><div class="content"></div><div class="actions"></div>'; feed.appendChild(el); el._key = null; return el; });
+const slots = [-1, 0, 1].map(() => { const el = document.createElement('div'); el.className = 'card'; el.innerHTML = '<div class="blob a"></div><div class="blob b"></div><div class="bgx"></div><div class="bookart"></div><div class="motif"></div><div class="content"></div><div class="actions"></div>'; feed.appendChild(el); el._key = null; return el; });
 
 /* ---------- card backgrounds: every style is built in layers from the verse's 4 palette colours ---------- */
 const BGS = [['classic', L('Clasic', 'Classic')], ['mount', L('Munți', 'Mountains')], ['ocean', L('Ocean', 'Ocean')], ['glass', L('Vitraliu', 'Stained glass')], ['plain', L('Simplu', 'Plain')]];
@@ -809,8 +809,35 @@ function bgLayers(st, p, seed) {
 }
 const TABF = () => Math.min(innerWidth, innerHeight) >= 600 ? 1.4 : 1;
 function fontFor(len) { const base = len < 70 ? 25 : len < 130 ? 22 : len < 200 ? 19.5 : len < 280 ? 18 : 16.5; return Math.round(base * (S.vfs || 1) * TABF()) + 'px'; }
+/* ---------- book infographics (narrator + reading plan) ---------- */
+const bookCtx = () => NARR.on || mode === T('plan');
+function bookArtOn() { return S.bookArt !== 0 && !!window.BOOK_INFO && bookCtx(); }
+function bookInfoOn() { return S.bookInfo !== 0 && !!window.BOOK_INFO && bookCtx(); }
+function bookArtHtml(b) {
+  const bi = BOOK_INFO[b]; if (!bi) return ''; const c = (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888';
+  return '<div class="ba-tint" style="--bc:' + c + '"></div><div class="ba-sym">' + bi[0] + '</div><div class="ba-name">' + esc(BK[S.lang === 'en' ? 'en' : 'ro'][b]) + '</div>';
+}
+function openBookInfo(b) {
+  const bi = (window.BOOK_INFO || [])[b]; if (!bi) return; const en = S.lang === 'en';
+  const c = (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888', nch = VC[b].length, nv = VC[b].reduce((a, x) => a + x, 0);
+  const kg = G(b, bi[5][0] - 1, bi[5][1] - 1), main = en ? 'en' : 'ro';
+  const parts = bi[6], w = p => Math.max(4, (p[2] - p[1] + 1) / nch * 100);
+  const h = '<div class="binfo-card" style="--bc:' + c + '">' +
+    '<div class="bi-head"><div class="bi-sym">' + bi[0] + '</div><div><div class="bi-sec">' + esc(bi[1]) + ' · ' + L('cartea ', 'book ') + (b + 1) + L(' din 66', ' of 66') + '</div><h3>' + esc(BK[main][b]) + '</h3></div></div>' +
+    '<div class="bi-stats"><div><b>' + nch + '</b><small>' + L('capitole', 'chapters') + '</small></div><div><b>' + nv + '</b><small>' + L('versete', 'verses') + '</small></div><div><b>' + Math.max(1, Math.round(nv / 18)) + ' min</b><small>' + L('lectură', 'reading') + '</small></div></div>' +
+    '<div class="bi-row"><span>✍️ ' + L('Autor', 'Author') + '</span><b>' + esc(bi[2]) + '</b></div>' +
+    '<div class="bi-row"><span>🕰️ ' + L('Perioadă', 'Period') + '</span><b>' + esc(bi[3]) + '</b></div>' +
+    '<div class="bi-theme">' + esc(bi[4]) + '</div>' +
+    '<div class="bi-lbl">' + L('Structura cărții', 'Book outline') + '</div><div class="bi-bar">' + parts.map((p, i) => '<span style="flex:' + w(p) + ';opacity:' + (1 - i * 0.13) + '" title="' + esc(p[0]) + '"></span>').join('') + '</div>' +
+    '<ol class="bi-parts">' + parts.map((p, i) => '<li><i style="opacity:' + (1 - i * 0.13) + '"></i>' + esc(p[0]) + ' <small>' + (p[1] === p[2] ? L('cap. ', 'ch. ') + p[1] : L('cap. ', 'ch. ') + p[1] + '–' + p[2]) + '</small></li>').join('') + '</ol>' +
+    '<div class="bi-lbl">' + L('Verset-cheie', 'Key verse') + '</div><button class="bi-key" data-bigo="' + kg + '"><span>„' + esc(txt(kg, main).replace(/^[\s„“"«]+|[\s”"»]+$/g, '')) + '”</span><small>' + esc(label(kg, main)) + ' ›</small></button>' +
+    '<p class="hint">' + L('Autorul și perioada: tradiția, iar unde cercetarea modernă diferă, apare „discutat”. Orientativ, după Easton’s Bible Dictionary (1897) și International Standard Bible Encyclopedia (1915).', 'Author and period follow tradition; “discutat” marks where modern scholarship differs. Orientative, after Easton’s Bible Dictionary (1897) and the International Standard Bible Encyclopedia (1915).') + '</p></div>';
+  openSheet(L('Despre carte', 'About the book'), h, body => {
+    const k = body.querySelector('[data-bigo]'); if (k) k.onclick = () => { closeSheet(); setMode('read', +k.dataset.bigo); };
+  });
+}
 function fillCard(el, it) {
-  const key = it ? (S.il ? 'IL' : '') + (S.topic || '') + (NARR.on ? 'N' : '') + (TTS.on ? 'T' : '') + mode + (it.pix != null ? 'p' + it.pix : '') + it.g + S.lang + curVer('ro') + curVer('en') + S.vfs + (S.bgs || '') + TABF() + (it.votd ? 'v' : '') + (S.liked[it.g] ? 'L' : '') + (S.saved[it.g] ? 'S' : '') : 'none';
+  const key = it ? (bookArtOn() ? 'BA' : '') + (S.il ? 'IL' : '') + (S.topic || '') + (NARR.on ? 'N' : '') + (TTS.on ? 'T' : '') + mode + (it.pix != null ? 'p' + it.pix : '') + it.g + S.lang + curVer('ro') + curVer('en') + S.vfs + (S.bgs || '') + TABF() + (it.votd ? 'v' : '') + (S.liked[it.g] ? 'L' : '') + (S.saved[it.g] ? 'S' : '') : 'none';
   if (el._key === key) return; el._key = key;
   if (!it) { el.querySelector('.content').innerHTML = ''; el.querySelector('.actions').innerHTML = ''; el.style.visibility = 'hidden'; return; }
   el.style.visibility = '';
@@ -818,6 +845,7 @@ function fillCard(el, it) {
   const mi = (g * 13 + 5) % MOTIFS.length; if (el._m !== mi) { el._m = mi; el.querySelector('.motif').innerHTML = MOTIFS[mi]; }
   el.style.setProperty('--c1', p[0]); el.style.setProperty('--c2', p[1]); el.style.setProperty('--c3', p[2]); el.style.setProperty('--c4', p[3]);
   { const bs = bgStyle(), bk = bs + ':' + g + (S.skyMode === 'real' && (bs === 'mount' || bs === 'ocean') ? ':' + Math.floor(Date.now() / 6e5) : ''); if (el._bk !== bk) { el._bk = bk; el.dataset.bg = bs; el.querySelector('.bgx').innerHTML = bgLayers(bs, p, g); } }
+  { const ba = el.querySelector('.bookart'), on = bookArtOn(), bb = on ? ref(g).b : -1; if (ba._b !== bb) { ba._b = bb; ba.innerHTML = on ? bookArtHtml(bb) : ''; } el.classList.toggle('hasart', on); }
   const main = S.lang === 'both' ? PRI : S.lang === 'en' ? 'en' : 'ro';
   const t1 = txt(g, main);
   let h = '';
@@ -830,7 +858,7 @@ function fillCard(el, it) {
   h += '<div class="ref">' + esc(label(g, main)) + ' <small class="vab">' + verAbbr(main, g) + '</small>' + (S.lang === 'both' ? ' · ' + esc(label(g, SEC)) + ' <small class="vab">' + verAbbr(SEC, g) + '</small>' : '') + '</div>';
   if (mode === 'read' || mode === T('plan')) { const r = ref(g); h += L('<div class="pos">Versetul ', '<div class="pos">Verse ') + (r.v + 1) + L(' din ', ' of ') + VC[r.b][r.c] + '</div>'; }
   const nx = xrefs(g).length;
-  h += '<div class="chips"><button class="chip more" data-vm="' + g + '" aria-label="' + L('Mai mult: persoane, locuri, traduceri, trimiteri', 'More: people, places, translations, references') + '"><span>⋯ ' + L('Mai mult', 'More') + '</span></button></div>';
+  h += '<div class="chips">' + (bookInfoOn() ? '<button class="chip binfo" data-binfo="' + ref(g).b + '"><span>ⓘ ' + esc(BK[main === 'en' ? 'en' : 'ro'][ref(g).b]) + '</span></button>' : '') + '<button class="chip more" data-vm="' + g + '" aria-label="' + L('Mai mult: persoane, locuri, traduceri, trimiteri', 'More: people, places, translations, references') + '"><span>⋯ ' + L('Mai mult', 'More') + '</span></button></div>';
   el.querySelector('.content').innerHTML = h; if (S.il) ilFill(el.querySelector('.il'), g);
   const langLbl = S.lang === 'ro' ? 'RO' : S.lang === 'en' ? 'EN' : 'RO+EN';
   const TT = TOPICS.find(t => t[0] === S.topic);
@@ -1014,6 +1042,7 @@ function tapTarget(t) {
   const ov = t.closest('[data-onv]'); if (ov) { openOnv(ov.dataset.onv, +ov.dataset.g); return true; }
   const c = t.closest('[data-x]'); if (c) { openVerse(+c.dataset.x); return true; }
   const vm = t.closest('[data-vm]'); if (vm) { openVerseMore(+vm.dataset.vm); return true; }
+  const bi = t.closest('[data-binfo]'); if (bi) { openBookInfo(+bi.dataset.binfo); return true; }
   const m = t.closest('[data-v]'); if (m) { openVerse(+m.dataset.v, false, 'xr'); return true; }
   return false;
 }
@@ -2840,6 +2869,8 @@ function openSettings() {
     '<div class="row"><span>' + L('Mărimea versetului', 'Verse size') + ' <b id="vfsV">' + Math.round((S.vfs || 1) * 100) + '%</b></span><input type="range" id="vfs" min="0.7" max="1.8" step="0.05" value="' + (S.vfs || 1) + '" aria-label="' + L('Mărimea versetului', 'Verse size') + '"></div>' +
     '<div class="row"><span>' + L('Distanța textului de margini', 'Text distance from edges') + ' <b id="vmV">' + vmLabel() + '</b></span><input type="range" id="vm" min="-46" max="40" step="2" value="' + (S.vm || 0) + '" aria-label="' + L('Distanța textului de margini', 'Text distance from edges') + '"></div>' +
     '<div class="row"><span>' + L('Umbră sub verset, pentru citire ușoară', 'Shadow under the verse, for easy reading') + '</span><button class="sw ' + (S.vsh === 0 ? '' : 'on') + '" id="vshsw" role="switch" aria-checked="' + (S.vsh === 0 ? 'false' : 'true') + '"></button></div>' +
+    '<div class="row"><span>' + L('Imaginea cărții în fundal<small class="muted" style="display:block">Când asculți și în planul de citire</small>', 'Book picture in the background<small class="muted" style="display:block">While listening and in the reading plan</small>') + '</span><button class="sw ' + (S.bookArt === 0 ? '' : 'on') + '" id="bartsw" role="switch" aria-checked="' + (S.bookArt === 0 ? 'false' : 'true') + '"></button></div>' +
+    '<div class="row"><span>' + L('Butonul „Despre carte” (infografic)', '“About the book” button (infographic)') + '</span><button class="sw ' + (S.bookInfo === 0 ? '' : 'on') + '" id="binfsw" role="switch" aria-checked="' + (S.bookInfo === 0 ? 'false' : 'true') + '"></button></div>' +
     '<div class="vprev" id="vprev"><p class="verse" style="font-size:' + fontFor(60) + '">' + L('La început Dumnezeu a făcut cerurile și pământul.', 'In the beginning God created the heaven and the earth.') + '</p></div>' +
     '<div class="row"><span>' + L('Mărimea textului din meniuri', 'Menu text size') + '</span><input type="range" id="fs" min="0.8" max="1.4" step="0.05" value="' + S.fs + '" aria-label="' + L('Mărimea textului din meniuri', 'Menu text size') + '"></div>' +
     '<div class="row"><span>' + L('Spațiu între rânduri', 'Line spacing') + '</span><div class="seg">' + [['1.3', L('Strâns', 'Tight')], ['1.46', L('Normal', 'Normal')], ['1.7', L('Larg', 'Relaxed')]].map(([v, t]) => '<button data-lh="' + v + '" class="' + (String(S.lh || 1.46) === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
@@ -2878,6 +2909,7 @@ function openSettings() {
     body.querySelectorAll('[data-bgs]').forEach(b => b.onclick = () => { S.bgs = b.dataset.bgs; persist(); body.querySelectorAll('[data-bgs]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); refresh(); toast(L('Fundal: ', 'Background: ') + b.querySelector('small').textContent); });
     body.querySelector('#fs').oninput = e => { S.fs = +e.target.value; persist(); applyA11y(); };
     const pv = () => { const p = body.querySelector('#vprev .verse'); if (p) p.style.fontSize = fontFor(60); body.querySelector('#vfsV').textContent = Math.round(S.vfs * 100) + '%'; body.querySelector('#vmV').textContent = vmLabel(); };
+    [['#bartsw', 'bookArt'], ['#binfsw', 'bookInfo']].forEach(([id, k]) => { const b = body.querySelector(id); if (b) b.onclick = e => { S[k] = S[k] === 0 ? 1 : 0; e.target.classList.toggle('on', S[k] !== 0); e.target.setAttribute('aria-checked', S[k] !== 0 ? 'true' : 'false'); persist(); refresh(); }; });
     body.querySelector('#vshsw').onclick = e => { S.vsh = S.vsh === 0 ? 1 : 0; e.target.classList.toggle('on', S.vsh !== 0); e.target.setAttribute('aria-checked', S.vsh !== 0 ? 'true' : 'false'); persist(); applyA11y(); };
     body.querySelector('#vfs').oninput = e => { S.vfs = +e.target.value; persist(); pv(); refresh(); };
     body.querySelector('#vm').oninput = e => { S.vm = +e.target.value; persist(); applyA11y(); pv(); };
