@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.41';
+const APP_VER = '9.42';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1268,7 +1268,7 @@ function openChapter(g, push) {
 
 function booksHtml(list) {
   const l = S.lang === 'en' ? 'en' : 'ro'; const cb = ref(S.readPos || 0).b;
-  const ic = S.bookArt !== 0 && window.BOOK_ICONS;
+  const ic = false; /* icons only in the reading plan */
   const btn = b => '<button data-b="' + b + '" class="' + (b === cb ? 'cur' : '') + (ic ? ' wic' : '') + '"' + (ic ? ' style="--bc:' + ((window.BOOK_SECT_COLOR || {})[BOOK_INFO[b][1]] || '#888') + '"' : '') + '>' + (ic ? '<i class="bk-ic">' + bIcon(b, 18) + '</i>' : '') + esc(BK[l][b]) + '</button>';
   if (list) return '<div class="grid">' + list.map(btn).join('') + '</div>';
   let h = L('<div class="sec">Vechiul Testament</div><div class="grid">', '<div class="sec">Old Testament</div><div class="grid">');
@@ -2885,7 +2885,7 @@ function openSettings() {
     '<div class="row"><span>' + L('Mărimea versetului', 'Verse size') + ' <b id="vfsV">' + Math.round((S.vfs || 1) * 100) + '%</b></span><input type="range" id="vfs" min="0.7" max="1.8" step="0.05" value="' + (S.vfs || 1) + '" aria-label="' + L('Mărimea versetului', 'Verse size') + '"></div>' +
     '<div class="row"><span>' + L('Distanța textului de margini', 'Text distance from edges') + ' <b id="vmV">' + vmLabel() + '</b></span><input type="range" id="vm" min="-46" max="40" step="2" value="' + (S.vm || 0) + '" aria-label="' + L('Distanța textului de margini', 'Text distance from edges') + '"></div>' +
     '<div class="row"><span>' + L('Umbră sub verset, pentru citire ușoară', 'Shadow under the verse, for easy reading') + '</span><button class="sw ' + (S.vsh === 0 ? '' : 'on') + '" id="vshsw" role="switch" aria-checked="' + (S.vsh === 0 ? 'false' : 'true') + '"></button></div>' +
-    '<div class="row"><span>' + L('Iconițele cărților<small class="muted" style="display:block">În căutare, în plan, în fundal când asculți și în player</small>', 'Book icons<small class="muted" style="display:block">In search, in the plan, as background while listening and in the player</small>') + '</span><button class="sw ' + (S.bookArt === 0 ? '' : 'on') + '" id="bartsw" role="switch" aria-checked="' + (S.bookArt === 0 ? 'false' : 'true') + '"></button></div>' +
+    '<div class="row"><span>' + L('Iconițele cărților<small class="muted" style="display:block">În planul de citire, în fundal când asculți și în player</small>', 'Book icons<small class="muted" style="display:block">In the reading plan, as background while listening and in the player</small>') + '</span><button class="sw ' + (S.bookArt === 0 ? '' : 'on') + '" id="bartsw" role="switch" aria-checked="' + (S.bookArt === 0 ? 'false' : 'true') + '"></button></div>' +
     '<div class="row"><span>' + L('Butonul „Despre carte” (infografic)', '“About the book” button (infographic)') + '</span><button class="sw ' + (S.bookInfo === 0 ? '' : 'on') + '" id="binfsw" role="switch" aria-checked="' + (S.bookInfo === 0 ? 'false' : 'true') + '"></button></div>' +
     '<div class="vprev" id="vprev"><p class="verse" style="font-size:' + fontFor(60) + '">' + L('La început Dumnezeu a făcut cerurile și pământul.', 'In the beginning God created the heaven and the earth.') + '</p></div>' +
     '<div class="row"><span>' + L('Mărimea textului din meniuri', 'Menu text size') + '</span><input type="range" id="fs" min="0.8" max="1.4" step="0.05" value="' + S.fs + '" aria-label="' + L('Mărimea textului din meniuri', 'Menu text size') + '"></div>' +
@@ -3811,7 +3811,7 @@ function stRunFind() {
   const sm = s.match(/^([HhGg])\s*0*(\d{1,4})$/);
   if (sm) { const code = sm[1].toUpperCase() + (+sm[2]); if (!window.LEX_H) { loadLex(stRunFind); return; } const e = lexEntry(code); if (e) out += '<div class="sec">Strong</div><div class="sxl"><span class="sref big" data-s="' + code + '">' + code + ' · ' + esc(e[0]) + ' · ' + esc(e[1]) + '</span></div>'; }
   const nq = norm(s); const bm = []; for (let b = 0; b < NB; b++) if (norm(BK.ro[b]).startsWith(nq) || norm(BK.en[b]).startsWith(nq)) bm.push(b);
-  if (bm.length) out += '<div class="sec">' + L('Cărți', 'Books') + '</div><div class="sxl">' + bm.slice(0, 12).map(b => '<button class="sxr" data-fb="' + b + '">' + (S.bookArt !== 0 && window.BOOK_ICONS ? '<i class="bk-ic" style="--bc:' + ((window.BOOK_SECT_COLOR || {})[BOOK_INFO[b][1]] || '#888') + '">' + bIcon(b, 16) + '</i> ' : '') + esc(BK[l][b]) + '</button>').join('') + '</div>';
+  if (bm.length) out += '<div class="sec">' + L('Cărți', 'Books') + '</div><div class="sxl">' + bm.slice(0, 12).map(b => '<button class="sxr" data-fb="' + b + '">' + (false ? '<i class="bk-ic" style="--bc:' + ((window.BOOK_SECT_COLOR || {})[BOOK_INFO[b][1]] || '#888') + '">' + bIcon(b, 16) + '</i> ' : '') + esc(BK[l][b]) + '</button>').join('') + '</div>';
   const rg = parseRef(s); if (rg != null) out += '<div class="sec">' + L('Referință', 'Reference') + '</div>' + stFRow(rg, l, '');
   const arr = normAll(l), hits = []; if (nq.length >= 2) for (let i = 0; i < TOTAL && hits.length < 150; i++) if (arr[i].includes(nq)) hits.push(i);
   if (!sm) out += '<div class="sec">' + (hits.length >= 150 ? '150+' : hits.length) + L(' rezultate', ' results') + '</div>' + (hits.length ? hits.map(g => stFRow(g, l, nq)).join('') : '<p class="st-hint">' + L('Niciun rezultat.', 'No results.') + '</p>');
