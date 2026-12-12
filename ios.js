@@ -1,7 +1,7 @@
 /* iPhone app (Capacitor): replaces the Android-only narrator and DEX bridge. No effect on the web or on Android. */
 (function () {
   var C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform() || window.Android) return;
-  var au = null, iv = 0, fade = 0, sleepT = 0, gen = 0;
+  var ART = '', au = null, iv = 0, fade = 0, sleepT = 0, gen = 0;
   function cb(n) { var f = window[n]; if (typeof f === 'function') try { f.apply(null, [].slice.call(arguments, 1)); } catch (e) {} }
   function http(url) { /* CapacitorHttp patches fetch → native request, no CORS limits */
     return fetch(url, { headers: { 'Accept-Language': 'ro-RO,ro;q=0.9,en;q=0.5' } }).then(function (r) { return r.text().then(function (t) { return [r.status, t]; }); });
@@ -63,8 +63,12 @@
       }, function () { if (my === gen) cb('onNarrFail', 'net'); });
     },
     narrSeek: function (t) { if (au) { try { if (au.readyState > 0) au.currentTime = t; else au.addEventListener('loadedmetadata', function f() { au.removeEventListener('loadedmetadata', f); au.currentTime = t; }); } catch (e) {} } },
+    narrArt: function (sym, color, name) { /* book picture for the lock screen */
+      try { var c = document.createElement('canvas'); c.width = c.height = 512; var x = c.getContext('2d'); var g = x.createLinearGradient(0, 0, 512, 512); g.addColorStop(0, color); g.addColorStop(1, '#111'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+        x.textAlign = 'center'; x.font = '230px serif'; x.fillText(sym, 256, 300); x.font = 'bold 46px sans-serif'; x.fillStyle = '#fff'; x.fillText(String(name).toUpperCase(), 256, 440); ART = c.toDataURL('image/png'); } catch (e) {}
+    },
     narrMeta: function (t, sub) { /* lock screen / Control Center: title + play/pause */
-      try { if (!('mediaSession' in navigator)) return; navigator.mediaSession.metadata = new MediaMetadata({ title: t, artist: sub, album: 'Scroll Biblia' });
+      try { if (!('mediaSession' in navigator)) return; navigator.mediaSession.metadata = new MediaMetadata({ title: t, artist: sub, album: 'Scroll Biblia', artwork: ART ? [{ src: ART, sizes: '512x512', type: 'image/png' }] : [] });
         navigator.mediaSession.setActionHandler('play', function () { au && au.play(); });
         navigator.mediaSession.setActionHandler('pause', function () { au && au.pause(); });
         navigator.mediaSession.setActionHandler('stop', function () { stopAll(); cb('narrStopFromNotif'); });
