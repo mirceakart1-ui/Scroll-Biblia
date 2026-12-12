@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.35';
+const APP_VER = '9.36';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -331,13 +331,23 @@ window.onNarrFail = why => {
   });
 };
 window.onNarrInfo = () => {};
+/* verses heard from the narrator count as read, even with the screen off or the app in the background */
+function narrCount(from, to) {
+  if (from == null || from < 0 || to <= from) return; to = Math.min(to, from + 40);
+  for (let i = from; i < to; i++) { const g = NARR.base + i; if (g >= 0 && g < TOTAL) countRead(g); }
+}
+function narrMeta() {
+  try { if (!NR || !NR.narrMeta) return; const v = Math.max(0, NARR.idx) + 1; NR.narrMeta(BK[NARR.lang === 'en' ? 'en' : 'ro'][NARR.b] + ' ' + (NARR.c + 1), L('Versetul ', 'Verse ') + v + ' · ' + narrVer(NARR.lang).ab); } catch (e) {}
+}
+window.narrStopFromNotif = () => { NARR.on = false; refresh(); };
 window.onNarr = (t, d, playing, ended) => {
   if (!NARR.on) return;
-  if (d > 0) { if (NARR.loading) { NARR.loading = false; toast('🎧 ' + BK[NARR.lang][NARR.b] + ' ' + (NARR.c + 1)); } NARR.d = d; }
+  if (d > 0) { if (NARR.loading) { NARR.loading = false; toast('🎧 ' + BK[NARR.lang][NARR.b] + ' ' + (NARR.c + 1)); narrMeta(); } NARR.d = d; }
   if (!NARR.d) return;
   if (NARR.seekTo > 0) { const st = narrTime(NARR.seekTo); NARR.seekTo = -1; if (NARR.tim) NARR.startV = 0; NR.narrSeek(st); NARR.idx = narrIdxAt(st); return; }
   NARR.seekTo = -1;
   if (ended || (NARR.d && t >= NARR.d - 0.3 && !playing)) { // next chapter
+    narrCount(NARR.idx, VC[NARR.b][NARR.c]); /* the last verses of the chapter were heard too */
     if (SLEEP.on && SLEEP.chap > 0 && --SLEEP.left <= 0) { sleepEnd(); return; }
     let b = NARR.b, c = NARR.c + 1; if (c >= VC[b].length) { b++; c = 0; }
     if (b >= NB) { narrStop(); return; }
@@ -352,7 +362,8 @@ window.onNarr = (t, d, playing, ended) => {
     narrPrep(b, c); const g = G(b, c, 0); NARR.auto = true; setMode('read', g); NARR.auto = false;
     NR.narrStart(narratorUrl(g, NARR.lang)); return;
   }
-  const idx = narrIdxAt(t); if (idx === NARR.idx) return; NARR.idx = idx;
+  const idx = narrIdxAt(t); if (idx === NARR.idx) return;
+  narrCount(NARR.idx, idx); NARR.idx = idx; narrMeta();
   const target = NARR.base + idx; const cg = curG(); if (target === cg) return;
   NARR.auto = true;
   if (mode === T('plan') && S.plan) {
