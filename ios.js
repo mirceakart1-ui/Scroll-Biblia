@@ -63,6 +63,13 @@
       }, function () { if (my === gen) cb('onNarrFail', 'net'); });
     },
     narrSeek: function (t) { if (au) { try { if (au.readyState > 0) au.currentTime = t; else au.addEventListener('loadedmetadata', function f() { au.removeEventListener('loadedmetadata', f); au.currentTime = t; }); } catch (e) {} } },
+    narrMeta: function (t, sub) { /* lock screen / Control Center: title + play/pause */
+      try { if (!('mediaSession' in navigator)) return; navigator.mediaSession.metadata = new MediaMetadata({ title: t, artist: sub, album: 'Scroll Biblia' });
+        navigator.mediaSession.setActionHandler('play', function () { au && au.play(); });
+        navigator.mediaSession.setActionHandler('pause', function () { au && au.pause(); });
+        navigator.mediaSession.setActionHandler('stop', function () { stopAll(); cb('narrStopFromNotif'); });
+      } catch (e) {}
+    },
     narrPause: function () { if (au) au.pause(); },
     narrResume: function () { if (au) au.play(); },
     narrStop: stopAll,
