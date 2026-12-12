@@ -67,6 +67,7 @@
       try { var c = document.createElement('canvas'); c.width = c.height = 512; var x = c.getContext('2d'); var g = x.createLinearGradient(0, 0, 512, 512); g.addColorStop(0, color); g.addColorStop(1, '#111'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
         x.textAlign = 'center'; x.font = '230px serif'; x.fillText(sym, 256, 300); x.font = 'bold 46px sans-serif'; x.fillStyle = '#fff'; x.fillText(String(name).toUpperCase(), 256, 440); ART = c.toDataURL('image/png'); } catch (e) {}
     },
+    narrArtPng: function (b64) { ART = 'data:image/png;base64,' + b64; },
     narrMeta: function (t, sub) { /* lock screen / Control Center: title + play/pause */
       try { if (!('mediaSession' in navigator)) return; navigator.mediaSession.metadata = new MediaMetadata({ title: t, artist: sub, album: 'Scroll Biblia', artwork: ART ? [{ src: ART, sizes: '512x512', type: 'image/png' }] : [] });
         navigator.mediaSession.setActionHandler('play', function () { au && au.play(); });

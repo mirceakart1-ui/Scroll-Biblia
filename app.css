@@ -1327,3 +1327,9 @@ html.day .bi-stats div{background:rgba(0,0,0,.05)}
 .pd-arts{display:flex;gap:4px;margin-left:auto;flex:0 0 auto}
 .pd-art{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:linear-gradient(145deg,color-mix(in srgb,var(--bc) 55%,#000 10%),color-mix(in srgb,var(--bc) 25%,transparent));border:1px solid color-mix(in srgb,var(--bc) 60%,transparent)}
 .pday.done .pd-arts{opacity:.55}
+
+/* 9.40: minimalist line icons */
+.pd-art{color:var(--bc);background:color-mix(in srgb,var(--bc) 15%,transparent)!important}
+.bi-sym{color:var(--bc)}
+.ba-sym{opacity:.22!important;filter:none!important;font-size:0!important}
+.ba-sym svg{width:min(34vw,160px);height:min(34vw,160px)}

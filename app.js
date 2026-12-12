@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.39';
+const APP_VER = '9.40';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -338,7 +338,7 @@ function narrCount(from, to) {
 }
 function narrMeta() {
   try { if (!NR || !NR.narrMeta) return; const v = Math.max(0, NARR.idx) + 1; const bi = (window.BOOK_INFO || [])[NARR.b]; NR.narrMeta(BK[NARR.lang === 'en' ? 'en' : 'ro'][NARR.b] + ' ' + (NARR.c + 1), L('Versetul ', 'Verse ') + v + ' · ' + narrVer(NARR.lang).ab);
-    if (NR.narrArt && bi && S.bookArt !== 0 && NARR.artB !== NARR.b) { NARR.artB = NARR.b; NR.narrArt(bi[0], (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888888', BK[NARR.lang === 'en' ? 'en' : 'ro'][NARR.b]); } } catch (e) {}
+    if (bi && S.bookArt !== 0 && NARR.artB !== NARR.b) { NARR.artB = NARR.b; bookArtPng(NARR.b, png => { try { if (NR.narrArtPng) NR.narrArtPng(png); else if (NR.narrArt) NR.narrArt(bi[0], (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888888', BK.ro[NARR.b]); } catch (e) {} }); } } catch (e) {}
 }
 window.narrStopFromNotif = () => { NARR.on = false; refresh(); };
 /* ⏮ / ⏭ from the notification, lock screen or headphones: previous / next verse */
@@ -812,13 +812,25 @@ const TABF = () => Math.min(innerWidth, innerHeight) >= 600 ? 1.4 : 1;
 function fontFor(len) { const base = len < 70 ? 25 : len < 130 ? 22 : len < 200 ? 19.5 : len < 280 ? 18 : 16.5; return Math.round(base * (S.vfs || 1) * TABF()) + 'px'; }
 /* ---------- book infographics (narrator + reading plan) ---------- */
 const bookCtx = () => NARR.on || mode === T('plan');
-function bookTile(b, cls) { const bi = (window.BOOK_INFO || [])[b]; if (!bi || S.bookArt === 0) return ''; return '<span class="' + (cls || 'pd-art') + '" style="--bc:' + ((window.BOOK_SECT_COLOR || {})[bi[1]] || '#888') + '" title="' + esc(BK.ro[b]) + '">' + bi[0] + '</span>'; }
+const bIcon = (b, sz) => '<svg viewBox="0 0 24 24" width="' + (sz || 24) + '" height="' + (sz || 24) + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + ((window.BOOK_ICONS || [])[b] || '') + '</svg>';
+/* 512×512 picture of the book (line icon + section colour + name) for the notification / lock screen */
+function bookArtPng(b, done) {
+  try {
+    const bi = BOOK_INFO[b], col = (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888888', name = BK[S.lang === 'en' ? 'en' : 'ro'][b];
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const x = cv.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 512, 512); g.addColorStop(0, col); g.addColorStop(1, '#0d0c12'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+    const im = new Image();
+    im.onload = () => { x.drawImage(im, 136, 70, 240, 240); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 44px sans-serif'; x.fillText(name.toUpperCase(), 256, 420); done(cv.toDataURL('image/png').split(',')[1]); };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="240" height="240" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' + BOOK_ICONS[b] + '</svg>');
+  } catch (e) {}
+}
+function bookTile(b, cls) { const bi = (window.BOOK_INFO || [])[b]; if (!bi || S.bookArt === 0) return ''; return '<span class="' + (cls || 'pd-art') + '" style="--bc:' + ((window.BOOK_SECT_COLOR || {})[bi[1]] || '#888') + '" title="' + esc(BK.ro[b]) + '">' + bIcon(b, 24) + '</span>'; }
 function dayArt(pd, d) { const a = pd.dayStart[d], e = d + 1 < pd.days.length ? pd.dayStart[d + 1] - 1 : pd.verses.length - 1; const b1 = ref(pd.verses[a]).b, b2 = ref(pd.verses[e]).b; return '<span class="pd-arts">' + bookTile(b1) + (b2 !== b1 ? bookTile(b2) : '') + '</span>'; }
 function bookArtOn() { return S.bookArt !== 0 && !!window.BOOK_INFO && bookCtx(); }
 function bookInfoOn() { return S.bookInfo !== 0 && !!window.BOOK_INFO && bookCtx(); }
 function bookArtHtml(b) {
   const bi = BOOK_INFO[b]; if (!bi) return ''; const c = (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888';
-  return '<div class="ba-tint" style="--bc:' + c + '"></div><div class="ba-sym">' + bi[0] + '</div><div class="ba-name">' + esc(BK[S.lang === 'en' ? 'en' : 'ro'][b]) + '</div>';
+  return '<div class="ba-tint" style="--bc:' + c + '"></div><div class="ba-sym" style="color:' + c + '">' + bIcon(b, 160) + '</div><div class="ba-name">' + esc(BK[S.lang === 'en' ? 'en' : 'ro'][b]) + '</div>';
 }
 function openBookInfo(b) {
   const bi = (window.BOOK_INFO || [])[b]; if (!bi) return; const en = S.lang === 'en';
@@ -826,7 +838,7 @@ function openBookInfo(b) {
   const kg = G(b, bi[5][0] - 1, bi[5][1] - 1), main = en ? 'en' : 'ro';
   const parts = bi[6], w = p => Math.max(4, (p[2] - p[1] + 1) / nch * 100);
   const h = '<div class="binfo-card" style="--bc:' + c + '">' +
-    '<div class="bi-head"><div class="bi-sym">' + bi[0] + '</div><div><div class="bi-sec">' + esc(bi[1]) + ' · ' + L('cartea ', 'book ') + (b + 1) + L(' din 66', ' of 66') + '</div><h3>' + esc(BK[main][b]) + '</h3></div></div>' +
+    '<div class="bi-head"><div class="bi-sym">' + bIcon(b, 36) + '</div><div><div class="bi-sec">' + esc(bi[1]) + ' · ' + L('cartea ', 'book ') + (b + 1) + L(' din 66', ' of 66') + '</div><h3>' + esc(BK[main][b]) + '</h3></div></div>' +
     '<div class="bi-stats"><div><b>' + nch + '</b><small>' + L('capitole', 'chapters') + '</small></div><div><b>' + nv + '</b><small>' + L('versete', 'verses') + '</small></div><div><b>' + Math.max(1, Math.round(nv / 18)) + ' min</b><small>' + L('lectură', 'reading') + '</small></div></div>' +
     '<div class="bi-row"><span>✍️ ' + L('Autor', 'Author') + '</span><b>' + esc(bi[2]) + '</b></div>' +
     '<div class="bi-row"><span>🕰️ ' + L('Perioadă', 'Period') + '</span><b>' + esc(bi[3]) + '</b></div>' +
