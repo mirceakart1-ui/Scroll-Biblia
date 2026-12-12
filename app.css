@@ -1333,3 +1333,8 @@ html.day .bi-stats div{background:rgba(0,0,0,.05)}
 .bi-sym{color:var(--bc)}
 .ba-sym{opacity:.22!important;filter:none!important;font-size:0!important}
 .ba-sym svg{width:min(34vw,160px);height:min(34vw,160px)}
+
+.grid button.wic{display:flex;align-items:center;gap:6px;justify-content:flex-start;text-align:left}
+.bk-ic{display:inline-grid;place-items:center;font-style:normal;color:var(--bc);flex:0 0 auto}
+.grid button.wic .bk-ic{width:26px;height:26px;border-radius:8px;background:color-mix(in srgb,var(--bc) 16%,transparent)}
+.sxr .bk-ic{vertical-align:-3px}
