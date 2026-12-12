@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.36';
+const APP_VER = '9.37';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -340,6 +340,12 @@ function narrMeta() {
   try { if (!NR || !NR.narrMeta) return; const v = Math.max(0, NARR.idx) + 1; NR.narrMeta(BK[NARR.lang === 'en' ? 'en' : 'ro'][NARR.b] + ' ' + (NARR.c + 1), L('Versetul ', 'Verse ') + v + ' · ' + narrVer(NARR.lang).ab); } catch (e) {}
 }
 window.narrStopFromNotif = () => { NARR.on = false; refresh(); };
+/* ⏮ / ⏭ from the notification, lock screen or headphones: previous / next verse */
+window.narrSkip = d => {
+  if (!NARR.on || !NARR.d || !NR || !NR.narrSeek) return;
+  const n = VC[NARR.b][NARR.c]; const i = Math.max(0, Math.min(n - 1, Math.max(0, NARR.idx) + d));
+  NARR.skip = true; NR.narrSeek(narrTime(i) + 0.05);
+};
 window.onNarr = (t, d, playing, ended) => {
   if (!NARR.on) return;
   if (d > 0) { if (NARR.loading) { NARR.loading = false; toast('🎧 ' + BK[NARR.lang][NARR.b] + ' ' + (NARR.c + 1)); narrMeta(); } NARR.d = d; }
@@ -363,7 +369,7 @@ window.onNarr = (t, d, playing, ended) => {
     NR.narrStart(narratorUrl(g, NARR.lang)); return;
   }
   const idx = narrIdxAt(t); if (idx === NARR.idx) return;
-  narrCount(NARR.idx, idx); NARR.idx = idx; narrMeta();
+  if (!NARR.skip) narrCount(NARR.idx, idx); NARR.skip = false; NARR.idx = idx; narrMeta();
   const target = NARR.base + idx; const cg = curG(); if (target === cg) return;
   NARR.auto = true;
   if (mode === T('plan') && S.plan) {
