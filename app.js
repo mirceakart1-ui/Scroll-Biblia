@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.44';
+const APP_VER = '9.45';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -290,7 +290,7 @@ function narrVerFor(g, l) { const v = narrVer(l); return v.ab === 'EDCR' && ref(
 function narratorUrl(g, l) { const r = ref(g); const v = narrVerFor(g, l); return 'https://www.bible.com/audio-bible/' + v.id + '/' + USFM[r.b] + '.' + (r.c + 1) + '.' + v.ab; }
 function openNarrVoices() {
   const sec = l => '<div class="sec">' + (l === 'ro' ? L('🇷🇴 Română', '🇷🇴 Romanian') : '🇬🇧 English') + '</div>' + NARR_VERS[l].map(v => { const on = narrVer(l).ab === v.ab; return '<div class="vrow ' + (on ? 'on' : '') + '" data-nl="' + l + '" data-nv="' + v.ab + '"><span class="chk">' + (on ? '✓' : '') + '</span><span class="bt"><b>' + v.t + '</b><small>' + v.d + '</small></span><button class="vplay" data-pl="' + l + '" data-pv="' + v.ab + '">▶</button></div>'; }).join('');
-  const h = L('<p class="hint" style="margin-top:0">YouVersion are o singură înregistrare pentru fiecare traducere, așa că alegi între înregistrări diferite. ▶ pornește naratorul cu ea de la versetul curent.</p>', '<p class="hint" style="margin-top:0">YouVersion has one recording per translation, so you choose between recordings. ▶ starts that narrator from the current verse.</p>') + sec('ro') + sec('en') + L('<p class="hint">Ține apăsat pe 🎧 Audio oricând ca să revii aici.</p>', '<p class="hint">Long-press 🎧 Audio anytime to come back here.</p>');
+  const h = L('<p class="hint" style="margin-top:0">YouVersion are o singură înregistrare pentru fiecare traducere, așa că alegi între înregistrări diferite. ▶ pornește naratorul cu ea de la versetul curent.</p>', '<p class="hint" style="margin-top:0">YouVersion has one recording per translation, so you choose between recordings. ▶ starts that narrator from the current verse.</p>') + (UI_SW ? '<div class="sec">🇹🇿 Kiswahili</div><p class="hint">' + window.UI_SWD['__narr_sw'] + '</p>' : sec('ro')) + sec('en') + L('<p class="hint">Ține apăsat pe 🎧 Audio oricând ca să revii aici.</p>', '<p class="hint">Long-press 🎧 Audio anytime to come back here.</p>');
   openSheet(L('Vocea naratorului', 'Narrator voice'), '<button class="btn" id="toSleep" style="margin-bottom:12px">' + I.moon + ' ' + L('Noapte bună · timer de somn', 'Good night · sleep timer') + '</button>' + h, body => {
     body.querySelector('#toSleep').onclick = () => openSleep(true);
     const pick = (l, ab) => { S.narrVer = S.narrVer || {}; S.narrVer[l] = ab; persist(); haptic(); };
@@ -838,8 +838,8 @@ function bookArtHtml(b) {
   return '<div class="ba-tint" style="--bc:' + c + '"></div><div class="ba-sym" style="color:' + c + '">' + bIcon(b, 160) + '</div><div class="ba-name">' + esc(BK[S.lang === 'en' ? 'en' : 'ro'][b]) + '</div>';
 }
 function openBookInfo(b) {
-  const bi = (window.BOOK_INFO || [])[b]; if (!bi) return; const en = S.lang === 'en';
-  const c = (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888', nch = VC[b].length, nv = VC[b].reduce((a, x) => a + x, 0);
+  const bi0 = (window.BOOK_INFO || [])[b]; if (!bi0) return; const en = S.lang === 'en'; const be = UI_EN && window.BOOK_INFO_EN && BOOK_INFO_EN[b]; const bi = be ? [bi0[0], be[0], be[1], be[2], be[3], bi0[5], bi0[6].map((p, i) => [be[4][i] || p[0], p[1], p[2]])] : bi0;
+  const c = (window.BOOK_SECT_COLOR || {})[bi0[1]] || '#888', nch = VC[b].length, nv = VC[b].reduce((a, x) => a + x, 0);
   const kg = G(b, bi[5][0] - 1, bi[5][1] - 1), main = en ? 'en' : 'ro';
   const parts = bi[6], w = p => Math.max(4, (p[2] - p[1] + 1) / nch * 100);
   const h = '<div class="binfo-card" style="--bc:' + c + '">' +
@@ -851,7 +851,7 @@ function openBookInfo(b) {
     '<div class="bi-lbl">' + L('Structura cărții', 'Book outline') + '</div><div class="bi-bar">' + parts.map((p, i) => '<span style="flex:' + w(p) + ';opacity:' + (1 - i * 0.13) + '" title="' + esc(p[0]) + '"></span>').join('') + '</div>' +
     '<ol class="bi-parts">' + parts.map((p, i) => '<li><i style="opacity:' + (1 - i * 0.13) + '"></i>' + esc(p[0]) + ' <small>' + (p[1] === p[2] ? L('cap. ', 'ch. ') + p[1] : L('cap. ', 'ch. ') + p[1] + '–' + p[2]) + '</small></li>').join('') + '</ol>' +
     '<div class="bi-lbl">' + L('Verset-cheie', 'Key verse') + '</div><button class="bi-key" data-bigo="' + kg + '"><span>„' + esc(txt(kg, main).replace(/^[\s„“"«]+|[\s”"»]+$/g, '')) + '”</span><small>' + esc(label(kg, main)) + ' ›</small></button>' +
-    '<p class="hint">' + L('Autorul și perioada: tradiția, iar unde cercetarea modernă diferă, apare „discutat”. Orientativ, după Easton’s Bible Dictionary (1897) și International Standard Bible Encyclopedia (1915).', 'Author and period follow tradition; “discutat” marks where modern scholarship differs. Orientative, after Easton’s Bible Dictionary (1897) and the International Standard Bible Encyclopedia (1915).') + '</p></div>';
+    '<p class="hint">' + L('Autorul și perioada: tradiția, iar unde cercetarea modernă diferă, apare „discutat”. Orientativ, după Easton’s Bible Dictionary (1897) și International Standard Bible Encyclopedia (1915).', 'Author and period follow tradition; “debated” marks where modern scholarship differs. Orientative, after Easton’s Bible Dictionary (1897) and the International Standard Bible Encyclopedia (1915).') + '</p></div>';
   openSheet(L('Despre carte', 'About the book'), h, body => {
     const k = body.querySelector('[data-bigo]'); if (k) k.onclick = () => { closeSheet(); setMode('read', +k.dataset.bigo); };
   });
@@ -1443,7 +1443,7 @@ function origFind(s, cb) {
       if (t.length >= 3) for (const P of ['H', 'G']) for (const n in LEX_N[P]) { const ks = LEX_N[P][n][1]; if (ks.includes(t)) add(P + n, known ? 0 : 70); else if (!known && t.length >= 4 && ks.some(a => lev1(a, t))) add(P + n, 30); else if (!known && t.length >= 4 && ks.some(a => a.startsWith(t))) add(P + n, 10); }
       const w = s.toLowerCase().replace(/[^a-z]/g, ''), ix = enIndex(); if (w.length >= 3 && ix[w]) { const o = ix[w], mx = Math.max(...Object.values(o)); for (const k in o) if (o[k] >= mx * 0.15) add(k, 55 * o[k] / mx); }
       const isRo = /[ăâîșşțţ]/i.test(s) || wordCount('ro', norm(s)) > 0 || !(w.length >= 3 && ix[w]);
-      if (isRo && window.LEX_RO) { const q = norm(s).replace(/[^a-z]/g, ''); if (q.length >= 3) { if (!RO_DEFN) { RO_DEFN = {}; for (const k in LEX_RO) RO_DEFN[k] = ' ' + norm(LEX_RO[k]).replace(/[^a-z]+/g, ' ') + ' '; }
+      if (isRo && !UI_SW && window.LEX_RO) { const q = norm(s).replace(/[^a-z]/g, ''); if (q.length >= 3) { if (!RO_DEFN) { RO_DEFN = {}; for (const k in LEX_RO) RO_DEFN[k] = ' ' + norm(LEX_RO[k]).replace(/[^a-z]+/g, ' ') + ' '; }
         const qs = qStem(q, 'ro') || q, re = qs.length >= 4 ? new RegExp(' ' + qs + '[a-z]{0,6} ') : / ^/; for (const k in RO_DEFN) { const d = RO_DEFN[k], p = d.indexOf(' ' + q + ' '); if (p >= 0) add(k, p < 40 ? 28 : 14); else if (re.test(d.slice(0, 60))) add(k, 8); } } }
       if (window.RO_AL && isRo) { const st = alStem(s), q2 = qStem(norm(s), 'ro'), ks = Object.keys(RO_AL).filter(k => k === st || (q2 && k.startsWith(q2))), agg = {};
         ks.forEach(k => RO_AL[k].split(';').forEach(p => { const [c, v] = p.split(':'); if (c !== 'NULL') agg[c] = (agg[c] || 0) + (+v) * (k === st ? 2 : 1); }));
@@ -1921,7 +1921,7 @@ function occurrences(code) {
 }
 let extCbs = null;
 function loadExt(cb) {
-  if (window.LEX_EXT && (S.lang === 'en' || window.LEX_EXT_RO || window.__extRoFail)) { cb && cb(); return; }
+  if (window.LEX_EXT && (S.lang === 'en' || UI_SW || window.LEX_EXT_RO || window.__extRoFail)) { cb && cb(); return; }
   if (window.LEX_EXT && !UI_EN && !window.LEX_EXT_RO) { const r = document.createElement('script'); r.src = 'lex_ext_ro.js'; r.onload = () => cb && cb(); r.onerror = () => { window.__extRoFail = 1; cb && cb(); }; document.head.appendChild(r); return; }
   if (extCbs) { cb && extCbs.push(cb); return; }
   extCbs = cb ? [cb] : []; const sc = document.createElement('script'); sc.src = 'lex_ext.js';
@@ -1937,7 +1937,7 @@ function loadExt(cb) {
    Verse references become small * footnotes, Strong numbers become tiny superscripts – both open in a popup,
    so long articles (especially biographies) stay easy to read. Original English and sources sit behind buttons. */
 function extHtml(code, showEn) {
-  const l = S.lang === 'en' ? 'en' : 'ro'; const ro = l === 'ro' && (window.LEX_EXT_RO || {})[code];
+  const l = S.lang === 'en' ? 'en' : 'ro'; const ro = l === 'ro' && !UI_EN && (window.LEX_EXT_RO || {})[code];
   const en = (window.LEX_EXT || {})[code]; const ex = (ro && !showEn) ? ro : en;
   if (!ex || !ex.length) return '<p class="hint">' + L('Nu există explicație extinsă pentru acest cuvânt.', 'No extended entry for this word.') + '</p>';
   const all = [];
@@ -2311,7 +2311,7 @@ function alignRo(g, word, el) {
    (original words, dictionary, alignment); an alternative version only changes what is displayed. */
 const VERS = { ro: [['vdc', 'Cornilescu 1924', 'VDC', 'Dumitru Cornilescu, 1924 · domeniu public'], ['btf', 'Traducerea Fidela', 'BTF', 'Alex Crișan · domeniu public (eBible.org)'], ['lsb', 'Liber Sfânta Biblie', 'LSB', 'doar Noul Testament, ciornă în revizuire · domeniu public (eBible.org)']],
   en: [['kjv', 'King James Version', 'KJV', '1611/1769 · Strong · public domain'], ['web', 'World English Bible', 'WEB', 'modern English · public domain (eBible.org)'], ['bsb', 'Berean Standard Bible', 'BSB', 'modern English · public domain since 2023 (eBible.org)']] };
-if (UI_SW) VERS.ro.unshift(['swn', 'Kiswahili · Neno', 'SWN', 'Bibilia Takatifu · © Biblica, Inc. · CC BY-SA 4.0 (eBible.org)']);
+if (UI_SW) VERS.ro.length = 0; if (UI_SW) VERS.ro.unshift(['swn', 'Kiswahili · Neno', 'SWN', 'Bibilia Takatifu · © Biblica, Inc. · CC BY-SA 4.0 (eBible.org)']);
 const VVAR = { swn: 'BIBLE_SW_NENO', btf: 'BIBLE_RO_BTF', lsb: 'BIBLE_RO_LSB', web: 'BIBLE_EN_WEB', bsb: 'BIBLE_EN_BSB' };
 function curVer(l) { if (UI_SW && l === 'ro' && window.BIBLE_SW_NENO) return 'swn'; const v = (S.ver || {})[l]; return v && VVAR[v] && window[VVAR[v]] ? v : (l === 'en' ? 'kjv' : 'vdc'); }
 function verAbbr(l, g) { const v = curVer(l); if (g != null && VVAR[v] && altv(g, l) == null) return (VERS[l][0][2]); return VERS[l].find(x => x[0] === v)[2]; }
@@ -2952,7 +2952,7 @@ function showVotd() {
 }
 $('#btnMenu').innerHTML = I.menu; $('#btnSearch').innerHTML = I.search;
 $('#btnUiLang').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg><small>' + (UI_SW ? 'SW' : UI_EN ? 'EN' : 'RO') + '</small>'; $('#btnUiLang').setAttribute('aria-label', UI_EN ? 'App language: English (switch to Romanian)' : 'Limba aplicației: română (comută pe engleză)');
-$('#btnUiLang').onclick = () => openSheet(L('Limba aplicației', 'App language'), [['ro', '🇷🇴 Română'], ['en', '🇬🇧 English'], ['sw', '🇹🇿 Kiswahili']].map(([k, n]) => '<button class="mitem vchk' + ((S.uiLang || 'ro') === k ? ' on' : '') + '" data-ul="' + k + '">' + n + '</button>').join('') + '<p class="hint">Kiswahili: ' + 'Biblia (Neno: Bibilia Takatifu, © Biblica, Inc., CC BY-SA 4.0), interfața și cronologia. Dicționarele rămân în engleză.</p>', body => body.querySelectorAll('[data-ul]').forEach(b => b.onclick = () => setUiLang(b.dataset.ul)), true);
+$('#btnUiLang').onclick = () => openSheet(L('Limba aplicației', 'App language'), [['ro', '🇷🇴 Română'], ['en', '🇬🇧 English'], ['sw', '🇹🇿 Kiswahili']].map(([k, n]) => '<button class="mitem vchk' + ((S.uiLang || 'ro') === k ? ' on' : '') + '" data-ul="' + k + '">' + n + '</button>').join('') + '<p class="hint">' + (UI_SW ? 'Kiswahili: Biblia (Neno: Bibilia Takatifu, © Biblica, Inc., CC BY-SA 4.0), kiolesura na mfuatano wa matukio. Kilichobaki kiko kwa Kiingereza.' : UI_EN ? 'Kiswahili: the Bible (Neno: Bibilia Takatifu, © Biblica, Inc., CC BY-SA 4.0), the interface and the timeline. Everything else is in English.' : 'Kiswahili: Biblia (Neno: Bibilia Takatifu, © Biblica, Inc., CC BY-SA 4.0), interfața și cronologia. Restul este în engleză.') + '</p>', body => body.querySelectorAll('[data-ul]').forEach(b => b.onclick = () => setUiLang(b.dataset.ul)), true);
 function setUiLang(to) { S.uiLang = to; S.lang = to === 'en' ? 'en' : 'ro'; S.ver = S.ver || {};
   try { saveState(); } catch (x) {} try { A && A.setUiLang && A.setUiLang(to === 'sw' ? 'en' : to); } catch (x) {}
   toast(to === 'en' ? 'English' : to === 'sw' ? 'Kiswahili' : 'Română'); setTimeout(() => location.reload(), 350); }
@@ -3151,11 +3151,12 @@ function ctxOverlay(title, html, bind) {
   bind && bind(ov); return ov;
 }
 function openCtx(id) {
-  const n = (window.CTX || []).find(x => x.id === id); if (!n) return;
+  const n0 = (window.CTX || []).find(x => x.id === id); if (!n0) return; const tr = window.CTX_TR && CTX_TR[UI_SW ? 'sw' : UI_EN ? 'en' : ''] && CTX_TR[UI_SW ? 'sw' : 'en'][id];
+  const n = tr ? Object.assign({}, n0, { t: tr.t }, ...['A', 'B', 'C', 'D', 'E'].filter(k => n0[k]).map(k => ({ [k]: n0[k].map((x, i) => [(tr[k] || [])[i] || x[0], x[1], x[2]]) }))) : n0;
   const l = S.lang === 'en' ? 'en' : 'ro'; const used = [];
   const sup = ids => ids.length ? '<sup class="cs" data-cs="' + ids.join(',') + '">*' + ids.map(i => { let k = used.indexOf(i); if (k < 0) { used.push(i); k = used.length - 1; } return k + 1; }).join(',') + '</sup>' : '';
   const refs = rs => (rs || []).map(ctxRef).filter(g => g != null).map(g => '<button class="cs-v" data-g="' + g + '">' + esc(slabel(g, l)) + '</button>').join('');
-  let h = UI_EN ? '<p class="cs-note">' + L('', 'These notes are written in Romanian.') + '</p>' : '';
+  let h = '';
   ['A', 'B', 'C', 'D', 'E'].forEach(k => {
     if (!n[k] || !n[k].length) return;
     h += '<div class="cs-sec cs-' + k + '"><div class="cs-cat"><i>' + k + '</i>' + L(CTX_CAT[k][0], CTX_CAT[k][1]) + '</div>' +
@@ -3179,7 +3180,7 @@ function openCtxSearch(b, c) {
 }
 function ctxRow(b, c) {
   const ns = ctxFor(b, c);
-  return '<div class="st-ctx">' + ns.map(n => '<button class="ctx-chip" data-ctx="' + n.id + '"><i>i</i>' + esc(n.t) + '</button>').join('') +
+  return '<div class="st-ctx">' + ns.map(n => '<button class="ctx-chip" data-ctx="' + n.id + '"><i>i</i>' + esc(((window.CTX_TR || {})[UI_SW ? 'sw' : UI_EN ? 'en' : ''] || {})[n.id] ? CTX_TR[UI_SW ? 'sw' : 'en'][n.id].t : n.t) + '</button>').join('') +
     '<button class="ctx-chip ghost" data-ctxs="1">' + I.search + L('Surse academice', 'Scholarly sources') + '</button></div>';
 }
 function placeCard(code) {
