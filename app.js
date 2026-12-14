@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.45';
+const APP_VER = '9.46';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -3047,7 +3047,7 @@ function openStudy(g) {
       '<button class="st-ib" id="stMore" aria-label="' + L('Mai mult', 'More') + '">' + I.dots + '</button>' +
     '</div>' +
     '<div class="st-main">' +
-      '<div class="st-bible"><div class="st-nav"><button class="st-ib" id="stPrev">‹</button><button class="st-book" id="stBook"></button><button class="st-ib" id="stNext">›</button><button class="st-ib" id="stFind" title="' + L('Caută', 'Search') + '">' + I.search + '</button></div>' +
+      '<div class="st-bible"><div class="st-nav"><button class="st-ib" id="stPrev">‹</button><button class="st-book" id="stBook"></button><button class="st-ib" id="stNext">›</button><button class="st-ib st-play" id="stPlay" title="' + L('Ascultă capitolul', 'Listen to the chapter') + '">' + I.headphones + '</button><button class="st-ib" id="stFind" title="' + L('Caută', 'Search') + '">' + I.search + '</button></div>' +
         '<div class="st-find hidden" id="stFindBox"><div class="st-fbar">' + I.search + '<input id="stQ" placeholder="' + L('Cuvânt, „Ioan 3:16” sau „G26”', 'Word, “John 3:16” or “G26”') + '" autocomplete="off" enterkeyhint="search"><button class="st-ib" id="stQx">' + I.close + '</button></div><div class="st-fres" id="stFres"></div></div>' +
         '<div class="st-verses" id="stVerses"></div>' +
         '<div class="st-selbar hidden" id="stSelBar"><span id="stSelN"></span><button id="stSelClear">' + L('Anulează', 'Clear') + '</button><button class="pri" id="stSelAdd">' + I.plus + L('Adaugă în foaie', 'Add to sheet') + '</button></div>' +
@@ -3078,7 +3078,7 @@ function openStudy(g) {
   document.documentElement.classList.add('studying');
   try { A && A.allowRotate && A.allowRotate(true); } catch (e) {}
 }
-function closeStudy() {
+function closeStudy() { stFollowStop();
   stSave(true); STUDY.open = false; const el = $('#study'); if (el) el.remove();
   document.documentElement.classList.remove('studying');
   try { A && A.allowRotate && A.allowRotate(false); } catch (e) {}
@@ -3101,6 +3101,7 @@ function stBindTop() {
   $('#stNext').onclick = () => stChapter(1);
   $('#stBook').onclick = () => stPickBook();
   $('#stFind').onclick = () => stToggleFind();
+  $('#stPlay').onclick = () => stPlayToggle(); stPlayUi();
   $('#stQx').onclick = () => stToggleFind(false);
   { let t = 0; const q = $('#stQ'); q.oninput = () => { clearTimeout(t); t = setTimeout(stRunFind, 250); }; q.onkeydown = e => { if (e.key === 'Enter') { clearTimeout(t); stRunFind(); q.blur(); } }; }
   $('#stFres').onclick = e => {
@@ -3638,6 +3639,32 @@ function openPerson(i) {
       else { const gs = pRefs(p).map(pDecG).filter(g => g != null); fnPop(xb, '<div class="fn-h">' + L('Mențiuni', 'Mentions') + ' · ' + gs.length + '</div>' + gs.slice(0, 120).map(g => '<button class="fn-r" data-g="' + g + '"><b>' + esc(slabel(g, l)) + '</b><span>' + esc(txt(g, l).slice(0, 80)) + '…</span></button>').join(''), pop => pop.querySelectorAll('.fn-r').forEach(b => b.onclick = () => { const g = +b.dataset.g; ov.remove(); pop.remove(); crVerse(g); })); }
     });
   });
+}
+/* narrator / read-aloud inside the study Bible: starts at the first verse of the chapter shown (or the tapped one),
+   highlights the verse being read, keeps it in view and turns the page when the reader moves on to the next chapter */
+const STP = { t: 0, g: -1 };
+function stAudioOn() { return NARR.on || TTS.on; }
+function stAudioG() { return NARR.on ? (NARR.idx >= 0 && NARR.base != null ? NARR.base + NARR.idx : -1) : TTS.on ? TTS.g : -1; }
+function stPlayUi() { const b = document.getElementById('stPlay'); if (!b) return; const on = stAudioOn(); b.classList.toggle('on', on); b.innerHTML = on ? I.stop : I.headphones; b.title = on ? L('Oprește', 'Stop') : L('Ascultă capitolul', 'Listen to the chapter'); }
+function stPlayToggle(from) {
+  if (stAudioOn()) { if (NARR.on) narrStop(); if (TTS.on) ttsStop(); stFollowStop(); stPlayUi(); return; }
+  const r = ref(STUDY.g), g = from != null ? from : G(r.b, r.c, 0);
+  if (S.lang === 'both') { S.lang = PRI; persist(); }
+  if (NR && NR.narrStart && !(UI_SW && S.lang !== 'en')) narrStart(g); else { setMode('read', g); ttsStart(); }
+  stFollow(); hap(1);
+}
+function stFollowStop() { clearInterval(STP.t); STP.t = 0; STP.g = -1; document.querySelectorAll('#stVerses .sv.reading').forEach(x => x.classList.remove('reading')); }
+function stFollow() {
+  clearInterval(STP.t);
+  STP.t = setInterval(() => {
+    if (!STUDY.open) { stFollowStop(); return; }
+    if (!stAudioOn()) { stFollowStop(); stPlayUi(); return; }
+    stPlayUi(); const g = stAudioG(); if (g < 0 || g === STP.g) return; STP.g = g;
+    const box = $('#stVerses'); if (!box) return; let el = box.querySelector('[data-g="' + g + '"]');
+    if (!el) { const r = ref(g), cur = ref(STUDY.g); if (r.b !== cur.b || r.c !== cur.c) { STUDY.g = G(r.b, r.c, 0); stRenderBible(); el = $('#stVerses').querySelector('[data-g="' + g + '"]'); } }
+    document.querySelectorAll('#stVerses .sv.reading').forEach(x => x.classList.remove('reading'));
+    if (el) { el.classList.add('reading'); const bx = $('#stVerses'), top = el.offsetTop - bx.clientHeight * 0.3; if (el.offsetTop < bx.scrollTop + 40 || el.offsetTop + el.offsetHeight > bx.scrollTop + bx.clientHeight - 40) bx.scrollTo({ top, behavior: 'smooth' }); }
+  }, 350);
 }
 function stRenderBible() {
   const r = ref(STUDY.g), l = BIB[stLang()] ? stLang() : 'ro', vs = BIB[l][r.b][r.c];
@@ -4212,6 +4239,9 @@ function stAutoStart() {
   const v = S.studyAuto || 'tab';
   if (v === 'always' || (v === 'tab' && Math.min(innerWidth, innerHeight) >= 600)) openStudy();
 }
+/* desktop: mouse + wide window -> larger study text, centered dialogs, themed scrollbars */
+function deskCls() { let d = false; try { d = matchMedia('(hover:hover) and (pointer:fine)').matches && innerWidth >= 1000; } catch (e) {} document.documentElement.classList.toggle('desk', d); }
+deskCls(); window.addEventListener('resize', deskCls);
 window.addEventListener('resize', () => { if (STUDY.open) { $('#study').className = stCls(); stApplySplit(); } });
 
 updateTopicTab(); setMode('read'); window.__ready = true; try { stAutoStart(); } catch (e) {}
