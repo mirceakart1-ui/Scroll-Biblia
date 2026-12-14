@@ -34,7 +34,7 @@ jobs:
         working-directory: ios-app/ios/App
         run: |
           ICON=$(ls App/Assets.xcassets/AppIcon.appiconset/*.png | head -1)
-          sips -s format png -z 1024 1024 ../../www/icons/icon-512.png --out "$ICON"
+          sips -s format png -z 1024 1024 ../../www/icons/icon-1024.png --out "$ICON" || sips -s format png -z 1024 1024 ../../www/icons/icon-512.png --out "$ICON"
           sips -s format jpeg "$ICON" --out /tmp/i.jpg && sips -s format png /tmp/i.jpg --out "$ICON"   # drop alpha (Apple rejects transparent icons)
           P=App/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Scroll Biblia" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Scroll Biblia" $P
