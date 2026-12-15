@@ -1402,3 +1402,6 @@ html.day .gc-bar button{background:#fff8ea;border-color:#c9b78f;color:#5b4520}
 html.day .gc-card{background:#fff8ea;border-color:#c9b78f;color:#3d2e12}
 .gc-card .gc-big{flex:none;width:60px!important;height:60px!important}
 .gc-tx b{font-size:17px;font-weight:600}.gc-tx i{opacity:.75;font-size:13.5px}.gc-tx p{margin:4px 0 0;font-size:13.5px;line-height:1.45;opacity:.85}
+html:not(.day) .gc-card{background:#2a1c12;border-color:#e0b84f;color:#f3e6cc}
+html:not(.day) .gc-bar button{background:#2f2015;border-color:#6b5236;color:#e9d6ad}
+html:not(.day) .gc-vp{border-color:#6b5236}
