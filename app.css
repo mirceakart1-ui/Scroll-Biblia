@@ -1405,3 +1405,15 @@ html.day .gc-card{background:#fff8ea;border-color:#c9b78f;color:#3d2e12}
 html:not(.day) .gc-card{background:#2a1c12;border-color:#e0b84f;color:#f3e6cc}
 html:not(.day) .gc-bar button{background:#2f2015;border-color:#6b5236;color:#e9d6ad}
 html:not(.day) .gc-vp{border-color:#6b5236}
+/* family-tree chart as its own page */
+#gcPage{position:fixed;inset:0;z-index:65;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 12px calc(10px + env(safe-area-inset-bottom));background:#1a110b;color:#f3e6cc}
+html.day #gcPage{background:#efe7d6;color:#3d2e12}
+#gcPage .gc-top{display:flex;align-items:center;gap:6px;padding:10px 0 8px}
+#gcPage .gc-top b{flex:1;font-size:18px;font-weight:600;margin-left:4px}
+#gcPage .gc-top [data-gz]{min-width:40px;height:36px;border-radius:10px;background:#2f2015;border:.5px solid #6b5236;color:#e9d6ad;font-size:16px;padding:0 10px}
+html.day #gcPage .gc-top [data-gz]{background:#fff8ea;border-color:#c9b78f;color:#5b4520}
+#gcPage .gc-bar{margin:0 0 6px}#gcPage .gc-lg{margin-left:0}
+#gcPage .gc-vp{flex:1;height:auto;min-height:0}
+#gcPage .gc-card{margin-top:8px}
+#gcPage .hint{margin:6px 2px 0;font-size:11.5px;opacity:.6}
+html.sheet-over #gcPage~#scrim,html.sheet-over #scrim{z-index:70}

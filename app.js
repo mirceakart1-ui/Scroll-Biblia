@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.50';
+const APP_VER = '9.51';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1252,6 +1252,8 @@ window.onAndroidBack = function () {
   if (COACH.on) { coachStop(); return true; }
   { const p = $('#fnPop'); if (p) { p.remove(); return true; } }
   { const o = $('#ctxOv'); if (o) { o.remove(); return true; } }
+  if (sheetOpen() && $('#gcPage')) { closeSheet(); return true; }
+  if ($('#gcPage')) { gcClose(); return true; }
   if ($('#chron')) { crClose(); return true; }
   { const z = $('#sleepScr'); if (z && z.offsetParent !== null && getComputedStyle(z).display !== 'none' && !z.classList.contains('hidden')) { z.click(); return true; } }
   if (STUDY.open && $('#sheet').classList.contains('hidden')) { if (stClosePv()) return true; { const fb = $('#stFindBox'); if (fb && !fb.classList.contains('hidden')) { stToggleFind(false); return true; } } if (stGoBack()) return true; const pp = $('#stPop'); if (pp && !pp.classList.contains('hidden')) { pp.classList.add('hidden'); return true; } closeStudy(); return true; } if (GT && !GT.done && !GT.hidden && $('#sheet').classList.contains('hidden')) { GT.hidden = true; renderGate(); return true; } if (!$('#sheet').classList.contains('hidden')) { sheetBack(); return true; } if (!$('#drawer').classList.contains('hidden')) { closePlans(); return true; } if (mode !== 'read') { setMode('read'); return true; } const now = Date.now(); if (now - backAt < 2200) return false; backAt = now; toast(L('Mai apasă o dată ca să ieși', 'Press back again to exit')); return true; };
@@ -3225,9 +3227,11 @@ function gcSvg() {
 function gcPicto(id, cx, cy, r, P) { const s = (r * 1.25) / 24; return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" style="fill:' + P.icb + ';stroke:' + P.icr + ';stroke-width:1.4"/><g transform="translate(' + (cx - 12 * s) + ' ' + (cy - 12 * s) + ') scale(' + s + ')">' + GCH.ic[id][0].map(d => '<path d="' + d + '" style="fill:none;stroke:' + P.ic + ';stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"/>').join('') + '</g>'; }
 function openGChart(id) {
   if (!window.GCH) return; GC.sel = id || '';
-  document.documentElement.classList.toggle('sheet-over', !!document.getElementById('chron'));
-  const P = gcPal(), lg = [['p', L('Patriarhi', 'Patriarchs')], ['f', L('Femei', 'Women')], ['s', L('Cei 12 fii', 'The 12 sons')], ['o', L('Alte ramuri', 'Other branches')]];
-  openSheet(L('Arbore genealogic', 'Family tree'), '<div class="gc-bar"><button data-gz="1.25" aria-label="+">+</button><button data-gz="0.8" aria-label="−">−</button><button data-gz="0">' + L('Tot', 'All') + '</button><div class="gc-lg">' + lg.map(([k, t]) => '<span><i style="background:' + P.k[k][0] + '"></i>' + t + '</span>').join('') + '</div></div><div class="gc-vp" id="gcVp"><div class="gc-in" id="gcIn"></div></div><div class="gc-card" id="gcCard"></div><p class="hint">' + L('Anii lumii sunt calculați din vârstele din Geneza 5 și 11 (textul masoretic). Demo: de la Adam la cei 12 fii ai lui Iacov.', 'Years of the world are computed from the ages in Genesis 5 and 11 (Masoretic text). Demo: from Adam to the 12 sons of Jacob.') + '</p>', body => {
+  gcClose(); const P = gcPal(), lg = [['p', L('Patriarhi', 'Patriarchs')], ['f', L('Femei', 'Women')], ['s', L('Cei 12 fii', 'The 12 sons')], ['o', L('Alte ramuri', 'Other branches')]];
+  const page = document.createElement('div'); page.id = 'gcPage';
+  page.innerHTML = '<div class="gc-top"><button class="cr-ib" id="gcX" aria-label="' + L('Înapoi', 'Back') + '">‹</button><b>' + L('Arbore genealogic', 'Family tree') + '</b><button data-gz="1.25" aria-label="+">+</button><button data-gz="0.8" aria-label="−">−</button><button data-gz="0">' + L('Tot', 'All') + '</button></div><div class="gc-bar"><div class="gc-lg">' + lg.map(([k, t]) => '<span><i style="background:' + P.k[k][0] + '"></i>' + t + '</span>').join('') + '</div></div><div class="gc-vp" id="gcVp"><div class="gc-in" id="gcIn"></div></div><div class="gc-card" id="gcCard"></div><p class="hint">' + L('Anii lumii sunt calculați din vârstele din Geneza 5 și 11 (textul masoretic). Demo: de la Adam la cei 12 fii ai lui Iacov.', 'Years of the world are computed from the ages in Genesis 5 and 11 (Masoretic text). Demo: from Adam to the 12 sons of Jacob.') + '</p>';
+  document.body.appendChild(page); page.querySelector('#gcX').onclick = gcClose;
+  { const body = page;
     const vp = body.querySelector('#gcVp'), inn = body.querySelector('#gcIn'); vp.style.background = P.bg;
     const draw = () => { inn.innerHTML = gcSvg(); inn.querySelectorAll('[data-gc]').forEach(g => g.onclick = e => { e.stopPropagation(); if (GC.moved) return; GC.sel = g.dataset.gc; const keep = [GC.tx, GC.ty, GC.sc]; draw(); gcCard(body); }); };
     const ap = () => inn.style.transform = 'translate(' + GC.tx + 'px,' + GC.ty + 'px) scale(' + GC.sc + ')';
@@ -3244,8 +3248,9 @@ function openGChart(id) {
         const ns = Math.max(.2, Math.min(3, st.sc * d1 / d0)), f = ns / st.sc; GC.sc = ns; GC.tx = cx - (cx - st.tx) * f; GC.ty = cy - (cy - st.ty) * f; ap(); } };
     vp.onpointerup = vp.onpointercancel = e => { pts.delete(e.pointerId); st = pts.size ? { tx: GC.tx, ty: GC.ty, sc: GC.sc, p: [...pts.values()].map(v => v.slice()) } : null; setTimeout(() => GC.moved = false, 30); };
     vp.onwheel = e => { e.preventDefault(); const r = vp.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.12 : .89, e.clientX - r.left, e.clientY - r.top); };
-  });
+  }
 }
+function gcClose() { const p = document.getElementById('gcPage'); if (p) p.remove(); }
 function gcCard(body) {
   const c = body.querySelector('#gcCard'), G = GCH, li = trLi(), id = GC.sel; if (!c) return;
   if (!id) { c.innerHTML = '<div class="gc-tx"><b>' + L('Atinge o cutie', 'Tap a box') + '</b><p>' + L('Trage ca să te miști pe planșă; ciupește sau folosește + și − pentru zoom.', 'Drag to move around; pinch or use + and − to zoom.') + '</p></div>'; return; }
@@ -3254,7 +3259,7 @@ function gcCard(body) {
   if (!note && n && n[3] === 'n') note = UI_SW ? 'Taifa katika Jedwali la Mataifa (Mwanzo 10).' : L('Popor din Tabla popoarelor (Geneza 10).', 'A people in the Table of Nations (Genesis 10).');
   const r = n ? n[5] : [1, 35, 23], g = G0(r), ic = G.ic[id];
   c.innerHTML = (ic ? '<svg class="gc-big" viewBox="0 0 60 60">' + gcPicto(id, 30, 30, 27, P) + '</svg>' : '') + '<div class="gc-tx"><b>' + esc(name) + '</b>' + (ic ? '<i> · ' + esc(ic[1][li]) + '</i>' : '') + '<p>' + esc(note) + '</p><button class="tr-ref" data-g="' + g + '">' + I.book + esc(label(g, S.lang === 'en' ? 'en' : 'ro')) + '</button></div>';
-  c.querySelector('.tr-ref').onclick = () => openChapter(g, true);
+  c.querySelector('.tr-ref').onclick = () => { document.documentElement.classList.add('sheet-over'); openChapter(g); };
 }
 function G0(r) { return G(r[0] - 1, r[1] - 1, r[2] - 1); }
 function treeIdOf(pn) { if (!window.TREE) return ''; for (const id in TREE.p) { const want = id in TREE_PN ? TREE_PN[id] : TREE.p[id][0]; if (want && want === pn) return id; } return ''; }
