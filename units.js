@@ -33,3 +33,6 @@ window.UNITS = [
 ['vadra', 'V', ['Vadră (metretă)', 'Measure (metretes)'], '≈ 39 L', ['unitate grecească', 'Greek unit'], [43, 2, 6], 'Firkin']
 ];
 window.UNIT_GROUPS = { L: ['Lungime', 'Length'], W: ['Greutate', 'Weight'], D: ['Volum · cereale (măsuri uscate)', 'Volume · dry measures'], V: ['Volum · lichide', 'Volume · liquid measures'] };
+
+/* base value for the converter: length in cm, weight in g, volume in L */
+window.UNIT_BASE = {"deget": 1.85, "latpalma": 7.4, "palma": 22.2, "cot": 44.5, "cotlung": 51.8, "trestie": 267, "stanjen": 180, "prajina": 18500, "mila": 148000, "sabat": 90000, "ghera": 0.57, "beca": 5.7, "siclu": 11.4, "mina": 570, "talant": 34200, "litra": 327, "cab": 1.2, "omer": 2.2, "sea": 7.3, "efa": 22, "letec": 110, "homer": 220, "log": 0.3, "hin": 3.7, "bat": 22, "coinix": 1.1, "banita": 8.75, "vadra": 39};

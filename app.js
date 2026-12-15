@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.52';
+const APP_VER = '9.53';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -2170,14 +2170,23 @@ function openDict(hw, push) {
 /* ---- biblical units of measure in metric (units.js) ---- */
 const unitLi = () => UI_EN ? 1 : 0;
 function unitRow(u, hi) { const li = unitLi(), r = u[5], g = G(r[0] - 1, r[1] - 1, r[2] - 1);
-  return '<div class="un-row' + (hi ? ' on' : '') + '" id="un-' + u[0] + '"><div class="un-n"><b>' + esc(u[2][li]) + '</b><small>' + esc(u[4][li]) + '</small></div><div class="un-v">' + esc(UI_EN ? u[3].replace(/(\d),(\d)/g, '$1.$2') : u[3]) + '</div><button class="chip" data-x="' + g + '">' + esc(slabel(g, S.lang === 'en' ? 'en' : 'ro')) + '</button></div>'; }
+  return '<div class="un-row' + (hi ? ' on' : '') + '" id="un-' + u[0] + '"><div class="un-n"><b>' + esc(u[2][li]) + '</b><small>' + esc(u[4][li]) + '</small></div><div class="un-v">' + esc(UI_EN ? u[3].replace(/(\d),(\d)/g, '$1.$2') : u[3]) + '</div><button class="chip" data-x="' + g + '">' + esc(slabel(g, S.lang === 'en' ? 'en' : 'ro')) + '</button></div>' +
+    '<div class="un-cv" data-cv="' + u[0] + '"><input type="number" inputmode="decimal" min="0" step="any" value="1" aria-label="' + esc(u[2][li]) + '"><span>× ' + esc(u[2][li].split(' (')[0]) + ' =</span><b>' + unitFmt(u, 1) + '</b></div>'; }
+/* metric formatting with automatic unit (mm/cm/m/km, g/kg/t, mL/L/m³) */
+function unitFmt(u, q) { const b = (window.UNIT_BASE || {})[u[0]]; if (b == null || !(q >= 0)) return '—'; let v = b * q, un;
+  if (u[1] === 'L') { if (v < 1) { v *= 10; un = 'mm'; } else if (v < 100) un = 'cm'; else if (v < 100000) { v /= 100; un = 'm'; } else { v /= 100000; un = 'km'; } }
+  else if (u[1] === 'W') { if (v < 1000) un = 'g'; else if (v < 1e6) { v /= 1000; un = 'kg'; } else { v /= 1e6; un = 't'; } }
+  else { if (v < 1) { v *= 1000; un = 'mL'; } else if (v < 1000) un = 'L'; else { v /= 1000; un = 'm³'; } }
+  const d = v >= 1000 ? 0 : v >= 10 ? 1 : 2; const t = (+v.toFixed(d)).toLocaleString(UI_EN ? 'en-GB' : 'ro-RO', { maximumFractionDigits: d });
+  return '≈ ' + t + ' ' + un; }
 function openUnits(hi, push) {
   if (!window.UNITS) return; const li = unitLi();
-  const h = '<p class="hint">' + L('Valori aproximative în sistemul metric: unitățile au variat în timp și de la loc la loc.', 'Approximate metric values: the units varied over time and from place to place.') + '</p>' +
+  const h = '<p class="hint">' + L('Valori aproximative în sistemul metric: unitățile au variat în timp și de la loc la loc. Scrie un număr sub fiecare unitate ca să calculezi (ex.: corabia lui Noe, 300 de coți).', 'Approximate metric values: the units varied over time and from place to place. Type a number under any unit to convert it (e.g. Noah’s ark, 300 cubits).') + '</p>' +
     Object.keys(UNIT_GROUPS).map(k => '<div class="sec">' + esc(UNIT_GROUPS[k][li]) + '</div>' + UNITS.filter(u => u[1] === k).map(u => unitRow(u, u[0] === hi)).join('')).join('') +
     '<p class="hint">' + L('Surse: ESV Global Study Bible, „Table of Weights and Measures” (Crossway); M. A. Powell, „Weights and Measures”, <i>Anchor Bible Dictionary</i> 6 (1992).', 'Sources: ESV Global Study Bible, “Table of Weights and Measures” (Crossway); M. A. Powell, “Weights and Measures”, <i>Anchor Bible Dictionary</i> 6 (1992).') + '</p>';
   openSheet('📏 ' + L('Unități de măsură biblice', 'Biblical units of measure'), h, body => {
     body.querySelectorAll('[data-x]').forEach(b => b.onclick = () => openVerse(+b.dataset.x, true));
+    body.querySelectorAll('[data-cv]').forEach(c => { const u = UNITS.find(x => x[0] === c.dataset.cv), inp = c.querySelector('input'), out = c.querySelector('b'); inp.oninput = () => { out.textContent = unitFmt(u, parseFloat(String(inp.value).replace(',', '.'))); }; inp.onfocus = () => inp.select(); });
     if (hi) { const el = body.querySelector('#un-' + hi); el && setTimeout(() => scrollTo(body, el, true), 40); }
   }, push || sheetOpen());
 }
