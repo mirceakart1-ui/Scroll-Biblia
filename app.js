@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.51';
+const APP_VER = '9.52';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1482,7 +1482,7 @@ function openSearch() {
       if (s.length < 2) { res.innerHTML = ''; br.classList.remove('hidden'); return; }
       br.classList.add('hidden');
       const nq = norm(s); const bm = []; for (let b = 0; b < NB; b++) if (norm(BK.ro[b]).startsWith(nq) || norm(BK.en[b]).startsWith(nq) || (nq.length >= 3 && norm(BK.ro[b]).includes(nq))) bm.push(b);
-      const booksPart = bm.length ? L('<div class="sec">Cărți</div>', '<div class="sec">Books</div>') + booksHtml(bm) : '';
+      const booksPart = bm.length ? '<div class="q-books">' + L('<div class="sec">Cărți</div>', '<div class="sec">Books</div>') + booksHtml(bm) + '</div>' : '';
       const l = S.lang === 'en' ? 'en' : 'ro';
       const sm = s.trim().match(/^([HhGg])\s*0*(\d{1,4})$/);
       if (sm) { const code = sm[1].toUpperCase() + (+sm[2]); if (lexEntry(code)) { res.innerHTML = T('<div class="sec">Strong</div><button class="mitem" id="goS">') + I.book + code + ' – ' + esc(lexEntry(code)[0]) + ' (' + esc(lexEntry(code)[1]) + ')</button>'; res.querySelector('#goS').onclick = () => openWord(code, true); } else { loadLex(run); res.innerHTML = L('<div class="empty">Se încarcă dicționarul…</div>', '<div class="empty">Loading dictionary…</div>'); } return; }
@@ -1532,15 +1532,16 @@ function openSearchMore(s) {
 
 /* global search: people, timeline, dictionary, topics shown above the verse hits */
 function searchMore(res, s) {
-  const box = document.createElement('div'); box.className = 'sm'; res.insertBefore(box, res.firstChild); res.dataset.q = s;
+  const box = document.createElement('div'); box.className = 'sm'; const qb = res.querySelector('.q-books'); res.insertBefore(box, qb ? qb.nextSibling : res.firstChild); res.dataset.q = s;
   const nz = x => (x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), v = nz(s), dv = dNorm(s);
   const sec = (t, items) => items.length ? '<div class="sec">' + t + '</div>' + items.join('') : '';
   const row = (attr, icon, title, sub) => '<button class="mitem" ' + attr + '><b>' + icon + ' ' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>';
   const parts = { o: '', p: '', c: '', d: '', n: '' };
-  const paint = () => { if (!box.isConnected || res.dataset.q !== s) return; box.innerHTML = sec(L('Persoane', 'People'), parts.p ? parts.p : []) + sec(L('Cronologie', 'Timeline'), parts.c ? parts.c : []) + sec(L('Dicționar', 'Dictionary'), parts.d ? parts.d : []) + sec(L('Teme', 'Topics'), parts.n ? parts.n : []); bind(); };
+  const un = unitsFind(s); const paint = () => { if (!box.isConnected || res.dataset.q !== s) return; box.innerHTML = sec('📏 ' + L('Unități de măsură', 'Units of measure'), un.map(u => '<button class="mitem" data-su="' + u[0] + '"><b>' + esc(u[2][unitLi()]) + '</b><small>' + esc(UI_EN ? u[3].replace(/(\d),(\d)/g, '$1.$2') : u[3]) + '</small></button>')) + sec(L('Persoane', 'People'), parts.p ? parts.p : []) + sec(L('Cronologie', 'Timeline'), parts.c ? parts.c : []) + sec(L('Dicționar', 'Dictionary'), parts.d ? parts.d : []) + sec(L('Teme', 'Topics'), parts.n ? parts.n : []); bind(); };
   const bind = () => {
     box.querySelectorAll('[data-so]').forEach(b => b.onclick = () => openWord(b.dataset.so, true));
     box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => openPerson(+b.dataset.sp));
+    box.querySelectorAll('[data-su]').forEach(b => b.onclick = () => openUnits(b.dataset.su, true));
     box.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { const i = +b.dataset.sc; closeSheet(); CR.mode = 'm'; openChron(); const t0 = Date.now(); const w = () => { if (!$('#crSc') || !window.CHRON) { if (Date.now() - t0 < 4000) setTimeout(w, 100); return; } crGoItem(i); }; setTimeout(w, 200); });
     box.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => DICT_E[b.dataset.sd] ? openDict(b.dataset.sd, true) : dictPop(b, { hw: b.dataset.sd }));
     box.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => openNave(b.dataset.sn, true));
@@ -2135,6 +2136,8 @@ function dictPop(anchor, x, fallback, oc) {
     '<small class="dsrc">Easton 1897' + (H ? ' · Hitchcock' : '') + (!UI_EN && !dIsRo(hw) ? ' · ' + L('text original în engleză', 'English original') : '') + '</small>',
     p => { const f = p.querySelector('[data-dfull]'); if (f) f.onclick = () => { p.remove(); openDict(hw); }; p.querySelectorAll('[data-dorig]').forEach(o => o.onclick = () => { p.remove(); fallback(); }); const nv = p.querySelector('[data-dnave]'); if (nv) nv.onclick = () => { p.remove(); openNave(naveKey(hw)); }; });
 }
+function unitBox(hw) { const u = window.UNITS && UNITS.find(x => x[6] === hw); if (!u) return ''; const li = unitLi();
+  return '<div class="un-box" data-unit="' + u[0] + '">📏 <b>' + esc(u[2][li]) + '</b> ' + esc(UI_EN ? u[3].replace(/(\d),(\d)/g, '$1.$2') : u[3]) + ' <small>' + esc(u[4][li]) + ' · ' + L('toate unitățile ›', 'all units ›') + '</small></div>'; }
 function dictHtml(hw, en) {
   const all = []; const H = dMean(hw), ro = dIsRo(hw, en), canRo = dRO() && !!DICT_E_RO[hw];
   const body = dParts(hw, en).map(h => {
@@ -2146,7 +2149,7 @@ function dictHtml(hw, en) {
     return '<div class="xs"><div class="xh" lang="' + (ro ? 'ro' : 'en') + '">' + h + '</div></div>';
   }).join('');
   const uniq = [...new Set(all)];
-  return (H ? '<p class="dh"><b>' + L('Sensul numelui', 'Name meaning') + ' (Hitchcock):</b> ' + esc(H) + '</p>' : '') +
+  return unitBox(hw) + (H ? '<p class="dh"><b>' + L('Sensul numelui', 'Name meaning') + ' (Hitchcock):</b> ' + esc(H) + '</p>' : '') +
     (!UI_EN && !canRo ? '<p class="hint">' + L('Textul e în engleză (originalul din 1897).', 'English original (1897).') + '</p>' : '') + body +
     '<div class="xbar">' + (uniq.length ? '<button class="xb" data-x="refs" data-gs="' + uniq.join(',') + '">* ' + L('Trimiteri', 'References') + ' <small>' + uniq.length + '</small></button>' : '') +
     (naveKey(hw) ? '<button class="xb" data-dnave="' + naveKey(hw) + '">' + L('Versete pe temă (Nave)', 'Topical verses (Nave)') + '</button>' : '') +
@@ -2161,12 +2164,29 @@ function openDict(hw, push) {
   if (!window.DICT_E || !window.NAVE) { loadDict(e => !e && loadNave(() => openDict(hw, push))); return; }
   openSheet(dTitle(hw) + (dTitle(hw) !== hw ? ' (' + hw + ')' : '') + ' · ' + L('Dicționar biblic', 'Bible dictionary'), '<div class="wext dict">' + dictHtml(hw) + '</div>', body => {
     const box = body.querySelector('.wext'); bindExt(box, null, 'sheet');
-    box.addEventListener('click', e => { const dl = e.target.closest('[data-dlang]'); if (dl) { e.stopPropagation(); box.dataset.en = box.dataset.en === '1' ? '' : '1'; box.innerHTML = dictHtml(hw, box.dataset.en === '1'); hap(0); return; } const hl = e.target.closest('[data-hw]'); if (hl) { e.stopPropagation(); openDict(hl.dataset.hw, true); return; } const nv = e.target.closest('[data-dnave]'); if (nv) { e.stopPropagation(); openNave(nv.dataset.dnave, true); return; } const s = e.target.closest('[data-dsrc]'); if (!s) return; e.stopPropagation(); fnPop(s, '<div class="fn-h">' + L('Surse', 'Sources') + '</div>' + DICT_SRC(), p => p.querySelectorAll('[data-url]').forEach(a => a.onclick = ev => { ev.preventDefault(); try { A && A.openUrl ? A.openUrl(a.href) : window.open(a.href, '_blank'); } catch (er) {} })); });
+    box.addEventListener('click', e => { const ub = e.target.closest('[data-unit]'); if (ub) { e.stopPropagation(); openUnits(ub.dataset.unit, true); return; } const dl = e.target.closest('[data-dlang]'); if (dl) { e.stopPropagation(); box.dataset.en = box.dataset.en === '1' ? '' : '1'; box.innerHTML = dictHtml(hw, box.dataset.en === '1'); hap(0); return; } const hl = e.target.closest('[data-hw]'); if (hl) { e.stopPropagation(); openDict(hl.dataset.hw, true); return; } const nv = e.target.closest('[data-dnave]'); if (nv) { e.stopPropagation(); openNave(nv.dataset.dnave, true); return; } const s = e.target.closest('[data-dsrc]'); if (!s) return; e.stopPropagation(); fnPop(s, '<div class="fn-h">' + L('Surse', 'Sources') + '</div>' + DICT_SRC(), p => p.querySelectorAll('[data-url]').forEach(a => a.onclick = ev => { ev.preventDefault(); try { A && A.openUrl ? A.openUrl(a.href) : window.open(a.href, '_blank'); } catch (er) {} })); });
   }, push || sheetOpen());
 }
+/* ---- biblical units of measure in metric (units.js) ---- */
+const unitLi = () => UI_EN ? 1 : 0;
+function unitRow(u, hi) { const li = unitLi(), r = u[5], g = G(r[0] - 1, r[1] - 1, r[2] - 1);
+  return '<div class="un-row' + (hi ? ' on' : '') + '" id="un-' + u[0] + '"><div class="un-n"><b>' + esc(u[2][li]) + '</b><small>' + esc(u[4][li]) + '</small></div><div class="un-v">' + esc(UI_EN ? u[3].replace(/(\d),(\d)/g, '$1.$2') : u[3]) + '</div><button class="chip" data-x="' + g + '">' + esc(slabel(g, S.lang === 'en' ? 'en' : 'ro')) + '</button></div>'; }
+function openUnits(hi, push) {
+  if (!window.UNITS) return; const li = unitLi();
+  const h = '<p class="hint">' + L('Valori aproximative în sistemul metric: unitățile au variat în timp și de la loc la loc.', 'Approximate metric values: the units varied over time and from place to place.') + '</p>' +
+    Object.keys(UNIT_GROUPS).map(k => '<div class="sec">' + esc(UNIT_GROUPS[k][li]) + '</div>' + UNITS.filter(u => u[1] === k).map(u => unitRow(u, u[0] === hi)).join('')).join('') +
+    '<p class="hint">' + L('Surse: ESV Global Study Bible, „Table of Weights and Measures” (Crossway); M. A. Powell, „Weights and Measures”, <i>Anchor Bible Dictionary</i> 6 (1992).', 'Sources: ESV Global Study Bible, “Table of Weights and Measures” (Crossway); M. A. Powell, “Weights and Measures”, <i>Anchor Bible Dictionary</i> 6 (1992).') + '</p>';
+  openSheet('📏 ' + L('Unități de măsură biblice', 'Biblical units of measure'), h, body => {
+    body.querySelectorAll('[data-x]').forEach(b => b.onclick = () => openVerse(+b.dataset.x, true));
+    if (hi) { const el = body.querySelector('#un-' + hi); el && setTimeout(() => scrollTo(body, el, true), 40); }
+  }, push || sheetOpen());
+}
+function unitsFind(s) { if (!window.UNITS) return []; const v = norm(s).trim(); if (v.length < 2) return [];
+  return UNITS.filter(u => [u[2][0], u[2][1]].some(n => norm(n).split(/[\s(),„”“]+/).some(w => w && w.startsWith(v)) || norm(n).startsWith(v))); }
 function openDictSearch() {
   loadDict(err => { if (err) return;
-    openSheet(L('Dicționar biblic', 'Bible dictionary'), '<input class="search" id="dq" placeholder="' + L('Caută în dicționar (Avraam, altar, cort…)', 'Search the dictionary (Abraham, altar…)') + '" autocomplete="off"><div id="dres"></div><p class="hint">Easton 1897 · Hitchcock · ' + L('atinge un cuvânt dintr-un verset ca să-l deschizi direct', 'tap a word in a verse to open it directly') + '</p>', body => {
+    openSheet(L('Dicționar biblic', 'Bible dictionary'), '<button class="mitem un-entry" id="dUnits"><b>📏 ' + L('Unități de măsură → sistem metric', 'Units of measure → metric') + '</b><small>' + L('cot, siclu, efă, talant…', 'cubit, shekel, ephah, talent…') + '</small></button><input class="search" id="dq" placeholder="' + L('Caută în dicționar (Avraam, altar, cort…)', 'Search the dictionary (Abraham, altar…)') + '" autocomplete="off"><div id="dres"></div><p class="hint">Easton 1897 · Hitchcock · ' + L('atinge un cuvânt dintr-un verset ca să-l deschizi direct', 'tap a word in a verse to open it directly') + '</p>', body => {
+      body.querySelector('#dUnits').onclick = () => openUnits(null, true);
       const q = body.querySelector('#dq'), res = body.querySelector('#dres'), keys = Object.keys(DICT_E).concat(Object.keys(DICT_H).filter(k => !DICT_E[k]));
       const run = () => { const v = dNorm(q.value); if (!v) { res.innerHTML = ''; return; } const hit = keys.filter(k => dNorm(k).startsWith(v) || dNorm(dTitle(k)).startsWith(v)).slice(0, 60);
         res.innerHTML = hit.length ? hit.map(k => '<button class="mitem" data-hw="' + esc(k) + '"><b>' + esc(dTitle(k)) + (dTitle(k) !== k ? ' <small>' + esc(k) + '</small>' : '') + '</b><small>' + esc((dMean(k) || '').slice(0, 40)) + '</small></button>').join('') : '<div class="empty">' + L('Niciun rezultat.', 'No results.') + '</div>';
