@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.49';
+const APP_VER = '9.50';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -3190,19 +3190,19 @@ function gcIdOf(pn) { const G = window.GCH; if (!G) return ''; const n = G.nodes
 function gcPal() { const d = document.documentElement.classList.contains('day');
   return d ? { bg: '#f6f0e2', line: '#7d6a48', mar: '#b0567a', ax: '#b9a57c', axd: '#b0874a', axb: '#fff8ea', axs: '#c9b78f', axt: '#5b4520', axn: '#7a5a20', ic: '#6b4a1a', icb: '#fff8ea', icr: '#b0874a',
     k: { p: ['#8fb36b', '#2f4a17'], f: ['#e8a0b4', '#5a1f33'], s: ['#e9c46a', '#4a3608'], o: ['#ddd6c6', '#3d3628'], n: ['transparent', '#6b5b3e'] }, sel: '#d9822b' }
-   : { bg: '#121119', line: '#8d7b5a', mar: '#d77a9c', ax: '#4a4232', axd: '#EF9F27', axb: '#1d1b24', axs: '#4a4232', axt: '#cfc2a3', axn: '#FAC775', ic: '#FAC775', icb: '#1b1a22', icr: '#EF9F27',
-    k: { p: ['#2e4a22', '#cfe8b4'], f: ['#55243a', '#f6d3dd'], s: ['#5a4310', '#fae7b0'], o: ['#2b2a33', '#d9d4c8'], n: ['transparent', '#b9a57c'] }, sel: '#EF9F27' }; }
+   : { bg: '#23170f', line: '#b8945c', mar: '#d79aa8', ax: '#6b5236', axd: '#e0b84f', axb: '#2f2015', axs: '#6b5236', axt: '#d9c49c', axn: '#e0b84f', ic: '#5a3b12', icb: '#f6ecd6', icr: '#e0b84f',
+    k: { p: ['#b9c08e', '#26300f', '#e0b84f'], f: ['#ddb0ad', '#45191f', '#e0b84f'], s: ['#e6c76f', '#3a2a08', '#f0cf68'], o: ['#bfae96', '#2f2619', '#8d7a5f'], n: ['transparent', '#c4a77a'] }, sel: '#f0cf68' }; }
 const GC = { sc: .7, tx: 0, ty: 0, sel: '' };
 function gcSvg() {
   const G = window.GCH, P = gcPal(), li = trLi(), N = {}; let h = '';
   const nm = n => n[4][li];
   const box = (id, x, y, t, k, w) => { const big = !!G.ic[id]; w = w || (k === 'n' ? 58 : Math.max(64, t.length * 8.4 + 22) + (big ? 30 : 0)); const hh = k === 'n' ? 20 : k === 'o' ? (big ? 38 : 24) : (big ? 42 : 30); N[id] = { x, y, w, h: hh };
-    const c = P.k[k], on = GC.sel === id; let g = '<g class="gc-n" data-gc="' + id + '"><rect x="' + (x - w / 2) + '" y="' + (y - hh / 2) + '" width="' + w + '" height="' + hh + '" rx="' + (k === 'n' ? 3 : 7) + '" style="fill:' + c[0] + ';stroke:' + (on ? P.sel : k === 'n' ? 'transparent' : 'rgba(127,127,127,.35)') + ';stroke-width:' + (on ? 2.4 : .6) + '"/>';
+    const c = P.k[k], on = GC.sel === id; let g = '<g class="gc-n" data-gc="' + id + '"><rect x="' + (x - w / 2) + '" y="' + (y - hh / 2) + '" width="' + w + '" height="' + hh + '" rx="' + (k === 'n' ? 3 : 7) + '" style="fill:' + c[0] + ';stroke:' + (on ? P.sel : k === 'n' ? 'transparent' : (c[2] || 'rgba(127,127,127,.35)')) + ';stroke-width:' + (on ? 2.6 : c[2] ? 1.2 : .6) + '"/>';
     let tx = x; if (big) { const r = hh * .4, cx = x - w / 2 + hh * .5 + 2; g += gcPicto(id, cx, y, r, P); tx = x + hh * .4; }
     g += '<text x="' + tx + '" y="' + (y + (k === 'n' ? 3.5 : 4.5)) + '" text-anchor="middle" style="fill:' + c[1] + ';font-size:' + (k === 'n' ? 10 : k === 'o' ? 11.5 : 13) + 'px;font-weight:' + (k === 'p' ? 600 : 400) + '">' + esc(t) + '</text></g>'; h += g; };
-  const L = d => h += '<path d="' + d + '" style="stroke:' + P.line + ';stroke-width:1.3;fill:none"/>';
+  const LN = d => h += '<path d="' + d + '" style="stroke:' + P.line + ';stroke-width:1.3;fill:none"/>';
   const A = d => h += '<path d="' + d + '" style="stroke:' + P.line + ';stroke-width:1.3;fill:none" marker-end="url(#gcAr)"/>';
-  const down = (a, my, bs) => { const X = N[a]; L('M' + X.x + ' ' + (X.y + X.h / 2) + 'V' + my); const xs = bs.map(b => N[b].x); L('M' + Math.min(...xs, X.x) + ' ' + my + 'H' + Math.max(...xs, X.x)); bs.forEach(b => L('M' + N[b].x + ' ' + my + 'V' + (N[b].y - N[b].h / 2))); };
+  const down = (a, my, bs) => { const X = N[a]; LN('M' + X.x + ' ' + (X.y + X.h / 2) + 'V' + my); const xs = bs.map(b => N[b].x); LN('M' + Math.min(...xs, X.x) + ' ' + my + 'H' + Math.max(...xs, X.x)); bs.forEach(b => LN('M' + N[b].x + ' ' + my + 'V' + (N[b].y - N[b].h / 2))); };
   const chain = ids => { for (let i = 0; i < ids.length - 1; i++) { const a = N[ids[i]], b = N[ids[i + 1]], hz = Math.abs(a.y - b.y) < 2; A(hz ? 'M' + (a.x + (b.x > a.x ? a.w / 2 : -a.w / 2)) + ' ' + a.y + 'H' + (b.x + (b.x > a.x ? -b.w / 2 : b.w / 2)) : 'M' + a.x + ' ' + (a.y + a.h / 2) + 'V' + (b.y - b.h / 2)); } };
   const mar = (a, b) => { const X = N[a], Y = N[b], l = X.x < Y.x ? [X, Y] : [Y, X]; h += '<path d="M' + (l[0].x + l[0].w / 2) + ' ' + X.y + 'H' + (l[1].x - l[1].w / 2) + '" style="stroke:' + P.mar + ';stroke-width:1.6;stroke-dasharray:3 2;fill:none"/>'; };
   h += '<defs><marker id="gcAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L9 5L1 9" style="fill:none;stroke:' + P.line + ';stroke-width:1.6"/></marker></defs>';
@@ -3211,14 +3211,14 @@ function gcSvg() {
   h += '<text x="10" y="22" style="fill:' + P.axn + ';font-size:10.5px">' + esc(L('Anii lumii (text masoretic)', 'Years of the world (Masoretic text)')) + '</text>';
   G.nodes.forEach(n => box(n[0], n[1], n[2], nm(n), n[3]));
   const lines = []; mar('adam', 'eva');
-  L('M495 71V100'); L('M290 100H525'); ['cain', 'abel', 'set'].forEach(b => L('M' + N[b].x + ' 100V' + (N[b].y - N[b].h / 2)));
+  LN('M495 71V100'); LN('M290 100H525'); ['cain', 'abel', 'set'].forEach(b => LN('M' + N[b].x + ' 100V' + (N[b].y - N[b].h / 2)));
   chain(['set', 'enos', 'cainan', 'mah', 'iared', 'enoh', 'met', 'lameh']); A('M450 207V307');
   down('noe', 385, ['sem', 'ham', 'iafet']); down('sem', 458, ['s0', 's1', 's2', 's3']); down('ham', 458, ['h0', 'h1', 'h2']); down('iafet', 458, ['j0', 'j1', 'j2']);
   A('M300 485V521'); chain(['selah', 'eber', 'peleg', 'reu', 'serug', 'nahor0', 'terah']);
-  mar('avraam', 'sara'); mar('agar', 'avraam'); L('M820 717V751'); down('terah', 662, ['avraam', 'nahor', 'haran']);
-  L('M335 705V775H290V796'); L('M500 726V804'); mar('isaac', 'rebeca'); down('isaac', 885, ['esau', 'iacov']); mar('iacov', 'rahela');
+  mar('avraam', 'sara'); mar('agar', 'avraam'); LN('M820 717V751'); down('terah', 662, ['avraam', 'nahor', 'haran']);
+  LN('M335 705V775H290V796'); LN('M500 726V804'); mar('isaac', 'rebeca'); down('isaac', 885, ['esau', 'iacov']); mar('iacov', 'rahela');
   let xx = 140; G.sons.forEach(([id, , t]) => { const w = G.ic[id] ? 92 : 56; box(id, xx + w / 2, 1080, t[li], 's', w); xx += w + 4; });
-  L('M560 946V1035'); L('M168 1035H' + (xx - 32)); G.sons.forEach(([id]) => L('M' + N[id].x + ' 1035V' + (N[id].y - N[id].h / 2)));
+  LN('M560 946V1035'); LN('M168 1035H' + (xx - 32)); G.sons.forEach(([id]) => LN('M' + N[id].x + ' 1035V' + (N[id].y - N[id].h / 2)));
   GC.N = N;
   return '<svg class="gc-svg" viewBox="0 0 ' + G.w + ' ' + G.h + '" width="' + G.w + '" height="' + G.h + '">' + h + '</svg>';
 }
