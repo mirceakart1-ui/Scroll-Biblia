@@ -1426,3 +1426,8 @@ html.sheet-over #gcPage~#scrim,html.sheet-over #scrim{z-index:70}
 .un-box{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(239,159,39,.12);border:.5px solid rgba(239,159,39,.45);cursor:pointer;line-height:1.5}
 .un-box small{display:block;opacity:.7}
 .un-entry{border:.5px solid rgba(239,159,39,.45)!important;border-radius:12px!important;margin-bottom:10px}
+.un-cv{display:flex;align-items:center;gap:8px;padding:2px 4px 12px;border-bottom:.5px solid rgba(127,127,127,.2);font-size:13.5px}
+.un-row{border-bottom:0!important;padding-bottom:4px!important}
+.un-cv input{width:88px;height:34px;border-radius:9px;border:.5px solid rgba(239,159,39,.5);background:rgba(255,255,255,.06);color:inherit;padding:0 10px;font-size:15px}
+html.day .un-cv input{background:#fff}
+.un-cv span{opacity:.7}.un-cv b{color:#e0b84f;font-size:15px}html.day .un-cv b{color:#9a6b12}
