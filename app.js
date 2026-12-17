@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.54';
+const APP_VER = '9.55';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -932,7 +932,7 @@ function countRead(g) {
   if (S.todayKey !== t) { S.todayKey = t; S.todaySeen = []; todaySet = new Set(); }
   if (!todaySet.has(g)) { todaySet.add(g); S.todaySeen.push(g); S.days[t] = (S.days[t] || 0) + 1; S.total = (S.total || 0) + 1; if (S.days[t] === 1) { try { A && A.readToday && A.readToday(t, streak()); } catch (e) {} remLearn('read'); } }
   if (!hasRead(g)) { BITS[g >> 3] |= 1 << (g & 7); readCount++; saveBits(); }
-  if (S.plan) { const d = planMark(S.plan, g); const pd = planData(S.plan), st = planState(S.plan); if (d >= 0 && !st.done[d] && dayStat(pd, st, d).done) { st.done[d] = 1; toast(L('✓ Ziua ', '✓ Day ') + (d + 1) + L(' din plan terminată!', ' of the plan done!')); haptic(); } }
+  if (S.plan) { const d = planMark(S.plan, g); const pd = planData(S.plan), st = planState(S.plan); if (d >= 0 && !st.done[d] && dayStat(pd, st, d).done) { st.done[d] = 1; toast(L('✓ Ziua ', '✓ Day ') + (d + 1) + L(' din plan terminată!', ' of the plan done!')); haptic(); confetti(); } }
   persist(); updateStats();
 }
 function onShown() {
@@ -2449,7 +2449,7 @@ function openPlanDetail(id) {
     body.querySelector('#cont').onclick = () => { closeSheet(); closePlans(); S.plan = id; persist(); setMode(T('plan')); };
     body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goDay(+b.dataset.go));
     body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
-      const d = +b.dataset.d; if (st.done[d]) delete st.done[d]; else { st.done[d] = 1; hap(1); }
+      const d = +b.dataset.d; if (st.done[d]) delete st.done[d]; else { st.done[d] = 1; hap(1); confetti(); }
       persist(); updateStats(); const y = body.scrollTop; sheetStack.pop(); openPlanDetail(id); $('#sheetBody').scrollTop = y; if (!$('#drawer').classList.contains('hidden')) openPlans();
     });
     body.querySelector('#restart').onclick = () => { if (!confirmTwice('rp' + id)) return; S.plans[id] = { start: today(), done: {}, pos: 0 }; delete PBITS[id]; persist(); updateStats(); sheetStack.pop(); openPlanDetail(id); };
@@ -3356,6 +3356,23 @@ function trCard(body, id, sib) {
   c.innerHTML = '<div class="tr-md">' + esc(nm.slice(0, 2)) + '</div><div class="tr-tx"><b>' + esc(nm) + '</b><p>' + (sib != null ? esc(t) : t) + '</p>' + (sib == null ? '<button class="tr-ref" data-g="' + g + '">' + I.book + esc(lbl) + '</button>' : '') + '</div>';
   const rb = c.querySelector('.tr-ref'); if (rb) rb.onclick = () => openChapter(+rb.dataset.g, true);
 }
+/* ---- confetti when a plan day is finished: canvas burst from the bottom corners, ~2.5 s, no library ---- */
+function confetti() {
+  if (S.noConfetti) return; try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+  const old = document.getElementById('confetti'); if (old) old.remove();
+  const cv = document.createElement('canvas'); cv.id = 'confetti'; const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr; document.body.appendChild(cv); const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const col = ['#EF9F27', '#FAC775', '#e8a0b4', '#8fb36b', '#7fb0c9', '#e9c46a', '#d94f3d', '#ffffff'], P = [];
+  for (let i = 0; i < 140; i++) { const left = i % 2 === 0, a = (left ? -60 : -120) * Math.PI / 180 + (Math.random() - .5) * .9, v = 13 + Math.random() * 10;
+    P.push({ x: left ? W * .08 : W * .92, y: H * .95, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * Math.PI, vr: (Math.random() - .5) * .35, w: 6 + Math.random() * 6, h: 3 + Math.random() * 5, c: col[i % col.length], s: Math.random() < .25 }); }
+  const t0 = performance.now(); let last = t0;
+  const step = now => { const dt = Math.min(2, (now - last) / 16.7); last = now; x.clearRect(0, 0, W, H); const age = now - t0, fade = age > 1800 ? Math.max(0, 1 - (age - 1800) / 700) : 1; x.globalAlpha = fade;
+    P.forEach(p => { p.vy += .28 * dt; p.vx *= .985; p.vy *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c;
+      if (p.s) { x.beginPath(); x.arc(0, 0, p.h * .7, 0, 7); x.fill(); } else { x.scale(1, Math.cos(p.r * 2)); x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); } x.restore(); });
+    if (age < 2500) requestAnimationFrame(step); else cv.remove(); };
+  requestAnimationFrame(step);
+}
+window.sbConfetti = () => confetti();
 function ctxRow(b, c) {
   const ns = ctxFor(b, c);
   return '<div class="st-ctx">' + ns.map(n => '<button class="ctx-chip" data-ctx="' + n.id + '"><i>i</i>' + esc(((window.CTX_TR || {})[UI_SW ? 'sw' : UI_EN ? 'en' : ''] || {})[n.id] ? CTX_TR[UI_SW ? 'sw' : 'en'][n.id].t : n.t) + '</button>').join('') +
