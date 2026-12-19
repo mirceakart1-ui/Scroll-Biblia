@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.55';
+const APP_VER = '9.56';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -3271,7 +3271,7 @@ function openGChart(id) {
   document.body.appendChild(page); page.querySelector('#gcX').onclick = gcClose;
   { const body = page;
     const vp = body.querySelector('#gcVp'), inn = body.querySelector('#gcIn'); vp.style.background = P.bg;
-    const draw = () => { inn.innerHTML = gcSvg(); inn.querySelectorAll('[data-gc]').forEach(g => g.onclick = e => { e.stopPropagation(); if (GC.moved) return; GC.sel = g.dataset.gc; const keep = [GC.tx, GC.ty, GC.sc]; draw(); gcCard(body); }); };
+    const draw = () => { inn.innerHTML = gcSvg(); inn.querySelectorAll('[data-gc]').forEach(g => g.onclick = e => { e.stopPropagation(); if (GC.moved) return; GC.sel = g.dataset.gc; draw(); gcCard(body); gcPerson(GC.sel); }); };
     const ap = () => inn.style.transform = 'translate(' + GC.tx + 'px,' + GC.ty + 'px) scale(' + GC.sc + ')';
     const fit = () => { const r = vp.getBoundingClientRect(); GC.sc = Math.min(r.width / GCH.w, r.height / GCH.h); GC.tx = (r.width - GCH.w * GC.sc) / 2; GC.ty = 0; ap(); };
     const focus = id => { const n = GC.N[id], r = vp.getBoundingClientRect(); GC.sc = Math.max(.75, Math.min(1.1, r.width / 520)); GC.tx = r.width / 2 - n.x * GC.sc; GC.ty = r.height * .42 - n.y * GC.sc; ap(); };
@@ -3296,9 +3296,13 @@ function gcCard(body) {
   let note = (G.nt[id] || [])[li] || ''; if (!note && son) { const mo = G.nodes.find(x => x[0] === son[1]); note = UI_SW ? 'Mwana wa Yakobo na ' + mo[4][2] + '.' : L('Fiul lui Iacov și al ' + ({ lea: 'Leei', rahela: 'Rahelei', bilha: 'Bilhei', zilpa: 'Zilpei' })[son[1]] + '.', 'Son of Jacob and ' + mo[4][1] + '.'); }
   if (!note && n && n[3] === 'n') note = UI_SW ? 'Taifa katika Jedwali la Mataifa (Mwanzo 10).' : L('Popor din Tabla popoarelor (Geneza 10).', 'A people in the Table of Nations (Genesis 10).');
   const r = n ? n[5] : [1, 35, 23], g = G0(r), ic = G.ic[id];
-  c.innerHTML = (ic ? '<svg class="gc-big" viewBox="0 0 60 60">' + gcPicto(id, 30, 30, 27, P) + '</svg>' : '') + '<div class="gc-tx"><b>' + esc(name) + '</b>' + (ic ? '<i> · ' + esc(ic[1][li]) + '</i>' : '') + '<p>' + esc(note) + '</p><button class="tr-ref" data-g="' + g + '">' + I.book + esc(label(g, S.lang === 'en' ? 'en' : 'ro')) + '</button></div>';
-  c.querySelector('.tr-ref').onclick = () => { document.documentElement.classList.add('sheet-over'); openChapter(g); };
+  c.innerHTML = (ic ? '<svg class="gc-big" viewBox="0 0 60 60">' + gcPicto(id, 30, 30, 27, P) + '</svg>' : '') + '<div class="gc-tx"><b>' + esc(name) + '</b>' + (ic ? '<i> · ' + esc(ic[1][li]) + '</i>' : '') + '<p>' + esc(note) + '</p><button class="tr-ref gc-pp" data-gp="' + id + '">👤 ' + L('Fișa persoanei', 'Person card') + '</button> <button class="tr-ref" data-g="' + g + '">' + I.book + esc(label(g, S.lang === 'en' ? 'en' : 'ro')) + '</button></div>';
+  c.querySelector('.tr-ref:not(.gc-pp)').onclick = () => { document.documentElement.classList.add('sheet-over'); openChapter(g); };
+  c.querySelector('.gc-pp').onclick = () => gcPerson(id);
 }
+/* tap on a box in the chart → the full person card (life, family, verses) */
+function gcPerson(id) { const G = window.GCH; if (!G) return; const n = G.nodes.find(x => x[0] === id), dbn = n ? n[6] : G.sonDb[id]; if (!dbn) return;
+  loadPeople(() => { if (!window.PEOPLE) return; const i = PEOPLE.findIndex(p => p.n === dbn); if (i >= 0) openPerson(i); }); }
 function G0(r) { return G(r[0] - 1, r[1] - 1, r[2] - 1); }
 function treeIdOf(pn) { if (!window.TREE) return ''; for (const id in TREE.p) { const want = id in TREE_PN ? TREE_PN[id] : TREE.p[id][0]; if (want && want === pn) return id; } return ''; }
 function treeFor(b, c) { return window.TREE ? TREE_AT[b + ':' + c] || '' : ''; }
@@ -3746,7 +3750,7 @@ function crSearch(q) {
     (!res.length && !ps.length ? '<div class="cr-rh">' + L('Nimic găsit', 'Nothing found') + '</div>' : '');
   out.classList.remove('hidden');
 }
-function openChron(atYear) {
+function openChron(atYear) { gcClose();
   crClose();
   loadChron(() => loadPeople(() => {
     crLang();
