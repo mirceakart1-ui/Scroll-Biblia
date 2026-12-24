@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.60';
+const APP_VER = '9.61';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1635,7 +1635,7 @@ function guideItems() {
     ['🖼', L('Despre carte (infografic)', 'About the book (infographic)'), L('Pentru fiecare din cele 66 de cărți: autorul, perioada, tema și structura pe capitole, cu o iconiță minimalistă. Pornești iconițele și infograficul din Setări; la prima instalare sunt oprite.', 'For each of the 66 books: author, period, theme and chapter outline, with a minimal icon. Turn the icons and the infographic on in Settings; they are off on a fresh install.'), [L('Setări → Iconițele cărților / Despre carte.', 'Settings → Book icons / About the book.'), L('Apoi atinge numele cărții de sub verset.', 'Then tap the book name under the verse.')], L('Arată-mi infograficul', 'Show me the infographic'), () => { closeSheet(); openBookInfo(ref(curG()).b); }],
     ['sec', L('Studiu', 'Study')],
     [I.chron, L('Cronologie biblică', 'Biblical timeline'), L('O singură linie de la Geneza la Apocalipsa. Ciupește sau folosește +/− pentru zoom, atinge un nume pentru detalii, folosește filtrele ca să estompezi ce nu te interesează.', 'One line from Genesis to Revelation. Pinch or use +/− to zoom, tap a name for details, use the filters to dim what you do not need.'), [L('Meniu ☰ → Cronologie biblică.', 'Menu ☰ → Biblical timeline.'), L('Bara colorată de sus te duce rapid în orice epocă.', 'The colored bar at the top jumps to any era.')], L('Deschide cronologia', 'Open the timeline'), () => { closeSheet(); openChron(); }],
-    ['🌳', L('Arbore genealogic', 'Family tree'), L('Două vederi: „Planșa ilustrată” (de la Adam la cei 12 fii ai lui Iacov, cu pictograme și axa anilor lumii) și „Toate genealogiile” (toate cele ~800 de persoane legate de Adam, până la Isus, cu căutare după nume; verde = linia lui Isus). Tragi ca să te miști, ciupești pentru zoom.', 'Two views: “Illustrated chart” (Adam to the 12 sons of Jacob, with pictograms and a years-of-the-world axis) and “All genealogies” (all ~800 people linked to Adam, down to Jesus, with name search; green = the line of Jesus). Drag to move, pinch to zoom.'), [L('Cronologie → atinge o persoană (ex. Avraam).', 'Timeline → tap a person (e.g. Abraham).'), L('În cardul persoanei, jos: „Arbore genealogic”.', 'At the bottom of the person card: “Family tree”.')], L('Deschide arborele', 'Open the tree'), () => { closeSheet(); openGChart('avraam'); }],
+    ['🌳', L('Arbore genealogic', 'Family tree'), L('Două vederi: „Planșa ilustrată” (de la Adam la cei 12 fii ai lui Iacov, cu pictograme și axa anilor lumii) și „Toate genealogiile” (~900 de persoane legate de Adam, până la Isus, așezate după anii în care au trăit, cu axa anilor fixă în stânga și căutare după nume; verde = linia lui Isus). Tragi ca să te miști, ciupești pentru zoom.', 'Two views: “Illustrated chart” (Adam to the 12 sons of Jacob, with pictograms and a years-of-the-world axis) and “All genealogies” (all ~800 people linked to Adam, down to Jesus, with name search; green = the line of Jesus). Drag to move, pinch to zoom.'), [L('Cronologie → atinge o persoană (ex. Avraam).', 'Timeline → tap a person (e.g. Abraham).'), L('În cardul persoanei, jos: „Arbore genealogic”.', 'At the bottom of the person card: “Family tree”.')], L('Deschide arborele', 'Open the tree'), () => { closeSheet(); openGChart('avraam'); }],
     ['📏', L('Unități de măsură (sistem metric)', 'Units of measure (metric)'), L('Cot, siclu, efă, talant și alte 24 de unități, transformate în metri, grame și litri, fiecare cu versetul ei. Sub fiecare unitate e un convertor: scrii un număr și vezi rezultatul (300 de coți ≈ 133,5 m).', 'Cubit, shekel, ephah, talent and 24 more units, converted to metres, grams and litres, each with its verse. Under every unit is a converter: type a number and see the result (300 cubits ≈ 133.5 m).'), [L('Meniu ☰ → Citire și studiu → Dicționar → Unități de măsură.', 'Menu ☰ → Reading & study → Dictionary → Units of measure.'), L('Sau caută „cot”, „siclu”, „efă”.', 'Or search “cubit”, “shekel”, “ephah”.')], L('Deschide unitățile', 'Open the units'), () => openUnits(null, true)],
     ['📚', L('Dicționar biblic', 'Bible dictionary'), L('Mii de articole (Easton, Hitchcock), traduse în română. Cauți un nume sau un cuvânt și citești explicația.', 'Thousands of entries (Easton, Hitchcock), translated into Romanian. Search a name or word and read the entry.'), [L('Meniu ☰ → Citire și studiu → Dicționar.', 'Menu ☰ → Reading & study → Dictionary.')], L('Deschide dicționarul', 'Open the dictionary'), () => openDictSearch()],
     ['🏷', L('Biblia pe teme', 'Bible by topic'), L('Versete grupate pe teme (Nave): de exemplu iertare, rugăciune, credință.', 'Verses grouped by topic (Nave): for example forgiveness, prayer, faith.'), [L('Meniu ☰ → Citire și studiu → Biblia pe teme.', 'Menu ☰ → Reading & study → Bible by topic.')], L('Deschide temele', 'Open topics'), () => openNaveSearch()],
@@ -3369,66 +3369,98 @@ function ftKind(p, line) {
   if (/Preot|preot|Levit|Cântăreț/.test(r)) return 'v';
   return 'o';
 }
+function ftYr(y) { y = Math.round(y); return y < 0 ? (-y) + (UI_SW ? ' KK' : L(' î.Hr.', ' BC')) : y + (UI_SW ? ' BK' : L(' d.Hr.', ' AD')); }
+/* years: from the timeline (Genesis 5 and 11 converted through Abraham; Finegan for patriarchs and judges; Thiele for kings); everyone else estimated between them by generations */
+function ftYears(T) {
+  const A = {}, C = window.CHRON; if (!C) return A;
+  const ab = C.it.find(x => x[1] === 'Abraham'), ag = C.gi.find(x => x[1] === 'Abraham'), off = ab && ag ? ab[2] - ag[2] : -4114;
+  const put = (it, y, k) => { if (it[4] === 'e' || it[4] === 's' || !it[1]) return; const i = crPersonIdx(it); if (i >= 0 && A[i] == null) A[i] = { y, k, t: it }; };
+  C.gi.forEach(it => put(it, it[2] + off, 'g')); C.it.forEach(it => put(it, it[2], it[4]));
+  /* Zerubbabel led the first return (Ezra 2:2; 3:8) */
+  const ret = C.it.find(x => x[0].indexOf('întoarcerea') >= 0);
+  if (ret) PEOPLE.forEach((p, i) => { if (/^Zorobabel/.test(p.n) && A[i] == null) A[i] = { y: ret[2] - 25, k: 'z', t: ret }; });
+  return A;
+}
 function ftBuild(root) {
   if (FT.cache && FT.cache.root === root && FT.cache.li === trLi()) return FT.cache;
   const kids = {}, par = {}, dep = {}, order = [root]; dep[root] = 0; par[root] = -1;
   for (let q = 0; q < order.length; q++) { const v = order[q]; kids[v] = [];
     (PEOPLE[v].ch || []).forEach(c => { if (PEOPLE[c] && dep[c] == null) { dep[c] = dep[v] + 1; par[c] = v; kids[v].push(c); order.push(c); } }); }
-  /* the line of Jesus (Matthew and Luke), highlighted */
   const line = new Set(); const jx = PEOPLE.findIndex(p => p.n === 'Isus');
   if (dep[jx] != null) { for (let x = jx; x >= 0; x = par[x]) line.add(x); (PEOPLE[jx].fa || []).forEach(f => { if (dep[f] != null) for (let x = f; x >= 0 && !line.has(x); x = par[x]) line.add(x); }); }
-  /* boxes: pictogram where the illustrated chart has one; spouses beside their husband/wife (dashed line) */
   const W = {}, H = {}, IC = {}, SP = {}, EX = {}, used = new Set(), bw = v => Math.max(52, ftName(v).length * 6.7 + 20);
   order.forEach(v => { const id = window.GCH ? gcIdOf(PEOPLE[v].n) : ''; IC[v] = id && GCH.ic[id] ? id : ''; W[v] = bw(v) + (IC[v] ? 30 : 0); H[v] = IC[v] ? 36 : 26; });
   order.forEach(v => { SP[v] = (PEOPLE[v].sp || []).filter(s => PEOPLE[s] && dep[s] == null && !used.has(s)).slice(0, 4); SP[v].forEach(s => { used.add(s); W[s] = bw(s); H[s] = 26; }); EX[v] = W[v] / 2 + SP[v].reduce((a, s) => a + 22 + W[s], 0); });
-  const Lx = v => W[v] / 2, Rx = v => EX[v], MAXW = 760, RS = 58, VG = 38, HG = 14, AG = 34;
-  /* chains of only children run sideways with arrows and turn back on the next row, like the illustrated chart */
-  const heads = order.filter(v => v === root || kids[par[v]].length !== 1), UN = {}, LY = {}, rel = {}, conn = {};
-  heads.forEach(hd => { const seq = [hd]; while (kids[seq[seq.length - 1]].length === 1) seq.push(kids[seq[seq.length - 1]][0]);
-    const pos = [[Lx(hd), 0]]; let x = Lx(hd), row = 0, dir = 1, st = 0;
-    for (let i = 1; i < seq.length; i++) { const v = seq[i], p = seq[i - 1]; let nx = dir > 0 ? x + Rx(p) + AG + Lx(v) : x - Lx(p) - AG - Rx(v);
-      const span = dir > 0 ? nx + Rx(v) - st : st - (nx - Lx(v));
-      if (span > MAXW) { row++; dir = -dir; nx = x; st = dir > 0 ? nx - Lx(v) : nx + Rx(v); }
-      x = nx; pos.push([x, row]); }
-    const mn = Math.min(...seq.map((v, i) => pos[i][0] - Lx(v)));
-    const P2 = pos.map(([x, r]) => [x - mn, 19 + r * RS]), rows = pos[pos.length - 1][1];
-    UN[hd] = { seq, pos: P2, w: Math.max(...seq.map((v, i) => P2[i][0] + Rx(v))), h: rows * RS + 38, tail: seq[seq.length - 1], tx: P2[P2.length - 1][0] }; });
-  for (let q = heads.length - 1; q >= 0; q--) { const hd = heads[q], u = UN[hd], ks = kids[u.tail], hx = u.pos[0][0];
-    if (!ks.length) { LY[hd] = { w: u.w, h: u.h, bx: hx, us: 0 }; continue; }
-    const tot = ks.reduce((a, c) => a + LY[c].w, 0) + HG * (ks.length - 1);
-    if (tot <= MAXW) { let x = 0; const cx = []; ks.forEach(c => { cx.push(x); x += LY[c].w + HG; });
-      const mid = (cx[0] + LY[ks[0]].bx + cx[cx.length - 1] + LY[ks[ks.length - 1]].bx) / 2, o = Math.max(0, Math.min(u.tx - mid, Math.max(u.w, tot) - tot)), sh = 0;
-      ks.forEach((c, j) => rel[c] = [cx[j] + o + sh, u.h + VG]);
-      LY[hd] = { w: Math.max(u.w, tot + o) + sh, h: u.h + VG + Math.max(...ks.map(c => LY[c].h)), bx: hx + sh, us: sh }; conn[hd] = { rows: [ks], st: 0 };
-    } else { const hv = ks.find(c => line.has(c)) ?? ks.reduce((m, c) => LY[c].h > LY[m].h ? c : m, ks[0]), ot = ks.filter(c => c !== hv).map((c, j) => [c, j]).sort((a, b) => (LY[a[0]].h > 200) - (LY[b[0]].h > 200) || LY[a[0]].h - LY[b[0]].h || a[1] - b[1]).map(x => x[0]);
-      const rs = [[]]; let rw = 0; ot.forEach(c => { const cw = LY[c].w; if (rs[rs.length - 1].length && rw + HG + cw > MAXW) { rs.push([]); rw = 0; } rw += (rs[rs.length - 1].length ? HG : 0) + cw; rs[rs.length - 1].push(c); });
-      const hvx = Math.max(0, Math.min(u.tx - LY[hv].bx, u.w - LY[hv].w)), sh = 0; let y = u.h + VG, w = u.w;
-      rs.forEach(r => { const rw = r.reduce((a, c) => a + LY[c].w, 0) + HG * (r.length - 1); let x = u.tx - 20 - rw >= 0 ? u.tx - 20 - rw : u.tx + 20; r.forEach(c => { rel[c] = [x + sh, y]; x += LY[c].w + HG; }); w = Math.max(w, x - HG); y += Math.max(...r.map(c => LY[c].h)) + VG; });
-      rel[hv] = [hvx + sh, y]; w = Math.max(w, hvx + LY[hv].w);
-      LY[hd] = { w: w + sh, h: y + LY[hv].h, bx: hx + sh, us: sh }; conn[hd] = { rows: rs, hv, st: 1 }; } }
-  const N = {}, M = 24, O = {}, spl = [], sps = [], arr = {}; O[root] = [M, 16];
-  heads.forEach(hd => { const o = O[hd], u = UN[hd];
-    u.seq.forEach((v, i) => { const x = o[0] + LY[hd].us + u.pos[i][0], y = o[1] + u.pos[i][1]; N[v] = { x, y, w: W[v], h: H[v] }; if (i) arr[v] = 1;
-      let r = x + W[v] / 2; SP[v].forEach(s => { N[s] = { x: r + 22 + W[s] / 2, y, w: W[s], h: 26, sp: v }; spl.push([r, y, r + 22]); r += 22 + W[s]; sps.push(s); dep[s] = dep[v]; }); });
-    (kids[u.tail]).forEach(c => O[c] = [o[0] + rel[c][0], o[1] + rel[c][1]]); });
-  const w = LY[root].w + 2 * M, h = LY[root].h + 50;
-  FT.cache = { root, li: trLi(), kids, par, dep, order, all: order.concat(sps), line, N, conn, UN, heads, arr, spl, IC, w, h };
+  /* 1. years */
+  const AN = ftYears(), YR = {}, GEN = 30, has = Object.keys(AN).some(i => dep[i] != null);
+  const down = {}; for (let q = order.length - 1; q >= 0; q--) { const v = order[q]; down[v] = AN[v] ? [AN[v].y, 0] : null; kids[v].forEach(c => { const d = down[c]; if (d && (!down[v] || d[1] + 1 < down[v][1])) down[v] = [d[0], d[1] + 1]; }); }
+  order.forEach(v => { if (AN[v]) { YR[v] = { y: AN[v].y, a: AN[v] }; return; }
+    let up = null; for (let x = par[v], d = 1; x >= 0; x = par[x], d++) if (AN[x]) { up = [AN[x].y, d]; break; }
+    const dn = down[v]; let y;
+    if (up && dn && dn[0] > up[0]) y = up[0] + (dn[0] - up[0]) * up[1] / (up[1] + dn[1]);
+    else if (up) y = up[0] + GEN * up[1]; else if (dn) y = dn[0] - GEN * dn[1]; else y = dep[v] * GEN;
+    YR[v] = { y }; });
+  order.forEach(v => { if (!AN[v] && par[v] >= 0 && YR[v].y < YR[par[v]].y + 12) YR[v].y = YR[par[v]].y + 15; });
+  /* 2. vertical scale: even spacing along the line of Jesus (or by generation), years interpolated between */
+  const RQ = (FT.opt && FT.opt.rq) || 20, ref = [...new Set((RQ ? order : line.size ? [...line] : order).map(v => RQ ? Math.round(YR[v].y / RQ) * RQ : Math.round(YR[v].y)))].sort((a, b) => a - b), GS = (FT.opt && FT.opt.gs) || 56;
+  const yOf = yr => { if (ref.length < 2) return 40 + (yr - (ref[0] || 0)) * 2;
+    let i = 0; while (i < ref.length - 2 && ref[i + 1] < yr) i++;
+    return 40 + (i + (yr - ref[i]) / Math.max(1, ref[i + 1] - ref[i])) * GS; };
+  const Y = {}; order.forEach(v => { Y[v] = yOf(YR[v].y); if (par[v] >= 0 && Y[v] < Y[par[v]] + 46) Y[v] = Y[par[v]] + 46; });
+  /* 3. horizontal: tidy tree whose contours are kept per 18-px band of height, so contemporaries sit side by side */
+  const BS = 18, GAP = 14, off = {};
+  const bands = v => { const a = Math.floor((Y[v] - H[v] / 2 - 6) / BS), b = Math.floor((Y[v] + H[v] / 2 + 6) / BS), r = []; for (let k = a; k <= b; k++) r.push(k); return r; };
+  const CT = {}, GR = {};
+  for (let q = order.length - 1; q >= 0; q--) { const v = order[q], m = new Map();
+    /* childless brothers/sisters with no dated anchor are grouped in a small grid under the parent */
+    const lv = kids[v].filter(c => !kids[c].length && !AN[c] && !SP[c].length), grid = lv.length >= 3 && !(FT.opt && FT.opt.ng);
+    const ks = grid ? kids[v].filter(c => lv.indexOf(c) < 0) : kids[v];
+    if (grid) { const cols = lv.length <= 4 ? 2 : 3, cw = [], rows = []; lv.forEach((c, j) => { const r = Math.floor(j / cols), k = j % cols; (rows[r] = rows[r] || []).push(c); cw[k] = Math.max(cw[k] || 0, W[c]); });
+      const y0 = Math.max(Y[v] + 50, Math.min(...lv.map(c => Y[c]))), gm = new Map(), rel = {};
+      rows.forEach((r, ri) => { let x = 16; r.forEach((c, k) => { rel[c] = x + cw[k] / 2; Y[c] = y0 + ri * 36; x += cw[k] + 10; }); });
+      const gw = 16 + cw.reduce((a, b) => a + b + 10, 0) - 10;
+      for (let k = Math.floor((y0 - 30) / BS); k <= Math.floor((y0 + (rows.length - 1) * 36 + 20) / BS); k++) gm.set(k, [0, gw]);
+      CT['g' + v] = gm; GR[v] = { rows, rel, gw }; }
+    let pos = []; const kk = grid ? ks.concat(['g' + v]) : ks;
+    if (kk.length) { const acc = new Map();
+      kk.forEach((c, j) => { const cm = CT[c]; let s = 0;
+        if (j) { s = -Infinity; cm.forEach(([l], k) => { const a = acc.get(k); if (a) s = Math.max(s, a[1] - l + GAP); }); if (s === -Infinity) s = pos[j - 1]; }
+        pos.push(s); cm.forEach(([l, r], k) => { const a = acc.get(k); acc.set(k, a ? [Math.min(a[0], l + s), Math.max(a[1], r + s)] : [l + s, r + s]); }); });
+      const cx = c => typeof c === 'string' ? 16 : 0, mid = kk.length === 1 && grid ? pos[0] + 16 : (pos[0] + cx(kk[0]) + pos[pos.length - 1] + cx(kk[kk.length - 1])) / 2;
+      kk.forEach((c, j) => { if (typeof c === 'string') GR[v].x = pos[j] - mid; else off[c] = pos[j] - mid; });
+      if (grid) lv.forEach(c => off[c] = GR[v].x + GR[v].rel[c]);
+      acc.forEach(([l, r], k) => m.set(k, [l - mid, r - mid])); kk.forEach(c => delete CT[c]); }
+    bands(v).forEach(k => { const a = m.get(k), l = -W[v] / 2, r = EX[v]; m.set(k, a ? [Math.min(a[0], l), Math.max(a[1], r)] : [l, r]); });
+    const add = (k, l, r) => { const a = m.get(k); m.set(k, a ? [Math.min(a[0], l), Math.max(a[1], r)] : [l, r]); };
+    if (!(FT.opt && FT.opt.ns) && par[v] >= 0) for (let k = Math.floor((Y[par[v]] + 8) / BS); k <= Math.floor(Y[v] / BS); k++) add(k, -4, 4);
+    if (!(FT.opt && FT.opt.ns) && ks.length) for (let k = Math.floor(Y[v] / BS); k <= Math.floor(Math.min(...ks.map(c => Y[c])) / BS); k++) add(k, -4, 4);
+    /* keep the vertical stem from parent to its children clear */
+    CT[v] = m; }
+  let minL = Infinity; CT[root].forEach(([l]) => minL = Math.min(minL, l));
+  const AX = has ? 140 : 24, X = {}; order.forEach(v => X[v] = v === root ? AX - minL : X[par[v]] + off[v]);
+  const N = {}, spl = [], sps = []; let w = 0, h = 0;
+  order.forEach(v => { N[v] = { x: X[v], y: Y[v], w: W[v], h: H[v] }; let r = X[v] + W[v] / 2;
+    SP[v].forEach(s => { N[s] = { x: r + 22 + W[s] / 2, y: Y[v], w: W[s], h: 26, sp: v }; spl.push([r, Y[v], r + 22]); r += 22 + W[s]; sps.push(s); dep[s] = dep[v]; YR[s] = { y: YR[v].y, sp: 1 }; });
+    w = Math.max(w, r + 24); h = Math.max(h, Y[v] + 50); });
+  /* axis ticks */
+  const ax = []; if (has) { let last = -1e9; const y0 = Math.min(...order.map(v => YR[v].y)), y1 = Math.max(...order.map(v => YR[v].y));
+    for (let yr = Math.ceil(y0 / 100) * 100; yr <= y1; yr += 50) { const py = yOf(yr); if (py - last >= 34 && (yr % 100 === 0 || py - last >= 80)) { ax.push([py, yr]); last = py; } }
+    const ev = []; const C = window.CHRON, ag = C && C.gi.find(x => x[1] === 'Abraham'), ab = C && C.it.find(x => x[1] === 'Abraham'), o = ag && ab ? ab[2] - ag[2] : -4114;
+    if (C) { const f = (a, n) => { const it = a.find(x => x[0] === n); return it ? it[2] : null; };
+      [[f(C.gi, 'Potopul') != null ? f(C.gi, 'Potopul') + o : null, L('Potopul', 'The Flood')], [f(C.it, 'Exodul din Egipt'), L('Exodul', 'The Exodus')], [f(C.it, 'Distrugerea Ierusalimului și a Templului'), L('Exilul în Babilon', 'Exile to Babylon')]].forEach(e => { if (e[0] != null && e[0] >= y0 && e[0] <= y1) ev.push([yOf(e[0]), e[0], e[1]]); }); }
+    ax.ev = ev; }
+  FT.cache = { root, li: trLi(), kids, par, dep, order, all: order.concat(sps), line, N, spl, IC, YR, ax, has, GR, w, h };
   return FT.cache;
 }
 function ftSvg(T) {
   const P = gcPal(), N = T.N; let h = '';
   const col = k => k === 'v' ? (P.bg === '#f6f0e2' ? ['#b7cde3', '#1d3550'] : ['#9fb3c8', '#16222f', '#7f97b0']) : P.k[k];
   if (!T.lk) { T.lk = {}; const top = c => N[c].y - N[c].h / 2;
-    T.order.forEach(v => { if (!T.arr[v]) return; const p = T.par[v], a = N[p], b = N[v];
-      T.lk[v] = Math.abs(a.y - b.y) < 2 ? (b.x > a.x ? 'M' + (a.x + T.N[p].w / 2 + (T.spl.length ? ftSpW(T, p) : 0)) + ' ' + a.y + 'H' + (b.x - b.w / 2) : 'M' + (a.x - a.w / 2) + ' ' + a.y + 'H' + (b.x + b.w / 2 + ftSpW(T, v))) : 'M' + a.x + ' ' + (a.y + a.h / 2) + 'V' + top(v); });
-    T.heads.forEach(hd => { const cn = T.conn[hd]; if (!cn) return; const a = N[T.UN[hd].tail], pb = a.y + a.h / 2;
-      if (!cn.st) { const my = top(cn.rows[0][0]) - 14; cn.rows[0].forEach(c => T.lk[c] = 'M' + a.x + ' ' + pb + 'V' + my + 'H' + N[c].x + 'V' + top(c)); return; }
-      T.lk[cn.hv] = 'M' + a.x + ' ' + pb + 'V' + (top(cn.hv) - 14) + 'H' + N[cn.hv].x + 'V' + top(cn.hv);
-      cn.rows.forEach(r => { const y = top(r[0]) - 14; r.forEach(c => T.lk[c] = 'M' + a.x + ' ' + pb + 'V' + y + 'H' + N[c].x + 'V' + top(c)); }); }); }
-  h += '<defs><marker id="ftAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L9 5L1 9" style="fill:none;stroke:' + P.line + ';stroke-width:1.6"/></marker></defs>';
+    T.order.forEach(v => { const ks = T.kids[v]; if (!ks.length) return; const a = N[v], pb = a.y + a.h / 2, g = T.GR[v], my = Math.max(pb + 8, Math.min(...ks.map(top)) - 12);
+      ks.forEach(c => { if (g && g.rel[c] != null) { const sx = a.x + g.x + 6, ry = top(c) - 6; T.lk[c] = 'M' + a.x + ' ' + pb + 'V' + my + 'H' + sx + 'V' + ry + 'H' + N[c].x + 'V' + top(c); }
+        else T.lk[c] = 'M' + a.x + ' ' + pb + 'V' + my + 'H' + N[c].x + 'V' + top(c); }); }); }
   const ks = Object.keys(T.lk);
-  h += '<path d="' + ks.filter(c => !T.arr[c]).map(c => T.lk[c]).join('') + '" style="stroke:' + P.line + ';stroke-width:1.2;fill:none"/>';
-  ks.filter(c => T.arr[c]).forEach(c => h += '<path d="' + T.lk[c] + '" style="stroke:' + P.line + ';stroke-width:1.2;fill:none" marker-end="url(#ftAr)"/>');
+  h += '<path d="' + ks.map(c => T.lk[c]).join('') + '" style="stroke:' + P.line + ';stroke-width:1.2;fill:none"/>';
   h += '<path d="' + T.spl.map(([x, y, x2]) => 'M' + x + ' ' + y + 'H' + x2).join('') + '" style="stroke:' + P.mar + ';stroke-width:1.6;stroke-dasharray:3 2;fill:none"/>';
   h += '<g id="ftHi"></g><g class="ft-hits">' + ks.map(c => '<path data-lk="' + c + '" d="' + T.lk[c] + '"/>').join('') + '</g>';
   T.all.forEach(v => { const n = N[v], p = PEOPLE[v], k = ftKind(p, T.line.has(v)), c = col(k), ic = T.IC[v];
@@ -3436,6 +3468,24 @@ function ftSvg(T) {
     let tx = n.x; if (ic) { g += gcPicto(ic, n.x - n.w / 2 + n.h * .5 + 2, n.y, n.h * .4, P); tx = n.x + n.h * .4; }
     h += g + '<text x="' + tx + '" y="' + (n.y + 4) + '" text-anchor="middle" style="fill:' + c[1] + ';font-size:' + (ic ? 12.5 : 11.5) + 'px;font-weight:' + (k === 'p' || ic ? 600 : 400) + '">' + esc(ftName(v)) + '</text></g>'; });
   return '<svg class="gc-svg ft-svg" viewBox="0 0 ' + T.w + ' ' + T.h + '" style="width:' + T.w + 'px!important;height:' + T.h + 'px!important">' + h + '<rect id="ftSel" x="0" y="0" width="0" height="0" rx="9" style="fill:none;stroke:' + P.sel + ';stroke-width:3;pointer-events:none"/></svg>';
+}
+function ftAxSvg(T) {
+  const P = gcPal(); let h = '';
+  if (T.has) { const ax = T.ax;
+    h += '<line x1="62" y1="20" x2="62" y2="' + (T.h - 20) + '" style="stroke:' + P.ax + ';stroke-width:1.2"/>';
+    ax.forEach(([y, yr]) => h += '<line x1="56" y1="' + y + '" x2="68" y2="' + y + '" style="stroke:' + P.ax + ';stroke-width:1"/><text x="54" y="' + (y + 3.5) + '" text-anchor="end" style="fill:' + P.axn + ';font-size:10px;font-weight:600">' + esc(ftYr(yr).replace(' î.Hr.', '').replace(' BC', '').replace(' KK', '')) + '</text>');
+    ax.ev.forEach(([y, yr, t]) => h += '<circle cx="62" cy="' + y + '" r="4" style="fill:' + P.axd + '"/><rect x="' + (68 - (t.length * 5.4 + 12) / 2) + '" y="' + (y - 22) + '" width="' + (t.length * 5.4 + 12) + '" height="14" rx="7" style="fill:' + P.axb + ';stroke:' + P.axs + ';stroke-width:.5"/><text x="68" y="' + (y - 12) + '" text-anchor="middle" style="fill:' + P.axt + ';font-size:9.5px">' + esc(t) + '</text>');
+    h += '<text x="8" y="14" style="fill:' + P.axn + ';font-size:10px">' + esc(L('î.Hr. (aprox.)', 'BC (approx.)')) + '</text>'; }
+  return '<svg class="ft-axs" viewBox="0 0 130 ' + T.h + '" style="width:130px!important;height:' + T.h + 'px!important"><rect x="0" y="0" width="128" height="' + T.h + '" style="fill:' + P.bg + ';opacity:.88"/>' + h + '</svg>';
+}
+function ftYrTxt(T, v) {
+  const r = T.YR[v]; if (!r || !T.has || r.sp) return '';
+  const a = r.a; if (!a) return '≈ ' + ftYr(r.y) + ' · ' + L('estimat după generații', 'estimated from generations');
+  const it = a.t, src = (it[8] || [])[0], sn = src === 'thiele' ? 'Thiele' : src === 'finegan' ? 'Finegan' : '';
+  if (a.k === 'g') return L('născut ', 'born ') + ftYr(r.y) + ' · ' + L('din anii din Geneza 5 și 11', 'from the years in Genesis 5 and 11');
+  if (a.k === 'k' || a.k === 'j') return (a.k === 'k' ? L('domnie ', 'reign ') : L('judecător ', 'judge ')) + ftYr(it[2]) + '–' + ftYr(it[3]) + (sn ? ' · ' + sn : '');
+  if (a.k === 'z') return L('conduce întoarcerea din exil, ', 'leads the return from exile, ') + ftYr(it[2]) + ' (Ezra 2:2)';
+  return (a.k === 'p' ? L('născut ', 'born ') : '') + ftYr(it[2]) + (sn ? ' · ' + sn : '');
 }
 function ftSpW(T, v) { let w = 0; T.all.forEach(s => { const n = T.N[s]; if (n && n.sp === v) w += 22 + n.w; }); return w; }
 function ftHi(body, T, links, boxes) {
@@ -3456,12 +3506,12 @@ function ftCard(body, T, v) {
   ftHi(body, T, [v, ...(T.kids[v] || [])].filter(x => T.lk[x])); const n = T.N[v], p = PEOPLE[v]; if (sel) { sel.setAttribute('x', n.x - n.w / 2 - 3); sel.setAttribute('y', n.y - n.h / 2 - 3); sel.setAttribute('width', n.w + 6); sel.setAttribute('height', n.h + 6); }
   const l = S.lang === 'en' ? 'en' : 'ro', pa = T.par[v], ks = T.kids[v] || [], ic = T.IC[v], note = ic && GCH.nt[ic] ? GCH.nt[ic][trLi()] : '';
   const rel = n.sp != null ? L('Soție/soț: ', 'Spouse: ') + ftName(n.sp) : (pa >= 0 ? L('Părinte: ', 'Parent: ') + ftName(pa) : '') + (ks.length ? (pa >= 0 ? ' · ' : '') + L('Copii: ', 'Children: ') + ks.slice(0, 4).map(ftName).join(', ') + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : '');
-  c.innerHTML = (ic ? '<svg class="gc-big" viewBox="0 0 60 60">' + gcPicto(ic, 30, 30, 27, gcPal()) + '</svg>' : '') + '<div class="gc-tx"><b>' + esc(ftName(v)) + '</b><i> · ' + esc(ic ? GCH.ic[ic][1][trLi()] : L('generația ', 'generation ') + (T.dep[v] + 1)) + (p.r && p.r !== 'Bărbat' && !UI_EN ? ' · ' + esc(p.r) : '') + '</i><p>' + esc(note ? note + ' ' + rel : rel) + '</p><button class="tr-ref gc-pp" data-fp="' + v + '">👤 ' + L('Fișa persoanei', 'Person card') + '</button> ' + pRefBtn(p.f, l) + '</div>';
+  c.innerHTML = (ic ? '<svg class="gc-big" viewBox="0 0 60 60">' + gcPicto(ic, 30, 30, 27, gcPal()) + '</svg>' : '') + '<div class="gc-tx"><b>' + esc(ftName(v)) + '</b><i> · ' + esc(ic ? GCH.ic[ic][1][trLi()] : L('generația ', 'generation ') + (T.dep[v] + 1)) + (p.r && p.r !== 'Bărbat' && !UI_EN ? ' · ' + esc(p.r) : '') + '</i>' + (ftYrTxt(T, v) ? '<p class="ft-yr">🕰 ' + esc(ftYrTxt(T, v)) + '</p>' : '') + '<p>' + esc(note ? note + ' ' + rel : rel) + '</p><button class="tr-ref gc-pp" data-fp="' + v + '">👤 ' + L('Fișa persoanei', 'Person card') + '</button> ' + pRefBtn(p.f, l) + '</div>';
   c.querySelector('[data-fp]').onclick = () => { document.documentElement.classList.add('sheet-over'); openPerson(v); };
   const rb = c.querySelector('.cs-v'); if (rb) rb.onclick = () => { document.documentElement.classList.add('sheet-over'); openChapter(+rb.dataset.g); };
 }
-function gcPanZoom(vp, inn, dims, byW, onTap) {
-  const ap = () => inn.style.transform = 'translate(' + GC.tx + 'px,' + GC.ty + 'px) scale(' + GC.sc + ')';
+function gcPanZoom(vp, inn, dims, byW, onTap, onAp) {
+  const ap = () => { inn.style.transform = 'translate(' + GC.tx + 'px,' + GC.ty + 'px) scale(' + GC.sc + ')'; if (onAp) onAp(); };
   const fit = () => { const r = vp.getBoundingClientRect(), d = dims(); GC.sc = Math.max(.08, byW ? r.width / d.w : Math.min(r.width / d.w, r.height / d.h)); GC.tx = (r.width - d.w * GC.sc) / 2; GC.ty = 0; ap(); };
   const focus = n => { const r = vp.getBoundingClientRect(); GC.sc = Math.max(.75, Math.min(1.1, r.width / 520)); GC.tx = r.width / 2 - n.x * GC.sc; GC.ty = r.height * .42 - n.y * GC.sc; ap(); };
   const zoom = (f, cx, cy) => { const r = vp.getBoundingClientRect(); cx = cx == null ? r.width / 2 : cx; cy = cy == null ? r.height / 2 : cy; const ns = Math.max(.08, Math.min(3, GC.sc * f)); f = ns / GC.sc; GC.tx = cx - (cx - GC.tx) * f; GC.ty = cy - (cy - GC.ty) * f; GC.sc = ns; ap(); };
@@ -3478,14 +3528,16 @@ function gcPanZoom(vp, inn, dims, byW, onTap) {
 }
 function openFTree(pi) {
   if (!window.PEOPLE) { loadPeople(() => window.PEOPLE && openFTree(pi)); return; }
+  if (!window.CHRON && typeof loadChron === 'function' && !FT.cw) { FT.cw = 1; loadChron(() => openFTree(pi)); return; } FT.cw = 0;
   gcClose(); const root = ftRoot(pi), T = ftBuild(root), P = gcPal();
   const lg = [['p', L('Linia lui Isus', 'Line of Jesus')], ['s', L('Regi, judecători', 'Kings, judges')], ['v', L('Preoți, leviți', 'Priests, Levites')], ['f', L('Femei', 'Women')], ['o', L('Alții', 'Others')]];
   const pc = k => k === 'v' ? (P.bg === '#f6f0e2' ? '#b7cde3' : '#9fb3c8') : P.k[k][0];
   const page = document.createElement('div'); page.id = 'gcPage';
-  page.innerHTML = '<div class="gc-top"><button class="cr-ib" id="gcX" aria-label="' + L('Înapoi', 'Back') + '">‹</button><b>' + L('Arbore genealogic', 'Family tree') + '</b><button data-gz="1.25" aria-label="+">+</button><button data-gz="0.8" aria-label="−">−</button><button data-gz="0">' + L('Tot', 'All') + '</button></div>' + gcTabs(GCH && gcIdOf(PEOPLE[pi].n) ? 'f' : 'f', pi) + '<div class="gc-bar"><input id="ftQ" class="ft-q" type="search" placeholder="' + esc(L('Caută în arbore…', 'Search the tree…')) + '"><div class="ft-res" id="ftRes"></div><div class="gc-lg">' + lg.map(([k, t]) => '<span><i style="background:' + pc(k) + '"></i>' + t + '</span>').join('') + '</div></div><div class="gc-vp" id="gcVp"><div class="gc-in" id="gcIn"></div></div><div class="gc-card" id="gcCard"></div><p class="hint">' + L('Toate legăturile de familie din baza de persoane (STEPBible TIPNR), pornind de la cel mai vechi strămoș cunoscut' + (root === pi ? '' : ' (' + ftName(root) + ')') + '. Fiecare persoană apare o dată, sub primul părinte găsit.', 'Every family link in the people database (STEPBible TIPNR), starting from the oldest known ancestor' + (root === pi ? '' : ' (' + ftName(root) + ')') + '. Each person appears once, under the first parent found.') + '</p>';
+  page.innerHTML = '<div class="gc-top"><button class="cr-ib" id="gcX" aria-label="' + L('Înapoi', 'Back') + '">‹</button><b>' + L('Arbore genealogic', 'Family tree') + '</b><button data-gz="1.25" aria-label="+">+</button><button data-gz="0.8" aria-label="−">−</button><button data-gz="0">' + L('Tot', 'All') + '</button></div>' + gcTabs(GCH && gcIdOf(PEOPLE[pi].n) ? 'f' : 'f', pi) + '<div class="gc-bar"><input id="ftQ" class="ft-q" type="search" placeholder="' + esc(L('Caută în arbore…', 'Search the tree…')) + '"><div class="ft-res" id="ftRes"></div><div class="gc-lg">' + lg.map(([k, t]) => '<span><i style="background:' + pc(k) + '"></i>' + t + '</span>').join('') + '</div></div><div class="gc-vp" id="gcVp"><div class="gc-in" id="gcIn"></div></div><div class="gc-card" id="gcCard"></div><p class="hint">' + L('Anii: Geneza 5 și 11 (text masoretic), Finegan (patriarhi, judecători), Thiele (regi); ceilalți sunt estimați după generații. Familia: STEPBible TIPNR, pornind de la cel mai vechi strămoș cunoscut' + (root === pi ? '' : ' (' + ftName(root) + ')') + '. Fiecare persoană apare o dată, sub primul părinte găsit.', 'Years: Genesis 5 and 11 (Masoretic), Finegan (patriarchs, judges), Thiele (kings); the rest estimated by generations. Family: STEPBible TIPNR, from the oldest known ancestor' + (root === pi ? '' : ' (' + ftName(root) + ')') + '. Each person appears once, under the first parent found.') + '</p>';
   document.body.appendChild(page); page.querySelector('#gcX').onclick = gcClose; gcTabsWire(page, pi);
   const vp = page.querySelector('#gcVp'), inn = page.querySelector('#gcIn'); vp.style.background = P.bg;
-  inn.innerHTML = ftSvg(T); const pz = gcPanZoom(vp, inn, () => T, 1, el => { if (!el || !el.closest) return; const g = el.closest('[data-ft]'); if (g) { ftCard(page, T, +g.dataset.ft); return; } const k = el.closest('[data-lk]'); if (k) ftLink(page, T, +k.dataset.lk); });
+  inn.innerHTML = ftSvg(T); let axl = null; if (T.has) { axl = document.createElement('div'); axl.className = 'ft-ax'; axl.innerHTML = ftAxSvg(T); vp.appendChild(axl); }
+  const pz = gcPanZoom(vp, inn, () => T, 1, el => { if (!el || !el.closest) return; const g = el.closest('[data-ft]'); if (g) { ftCard(page, T, +g.dataset.ft); return; } const k = el.closest('[data-lk]'); if (k) ftLink(page, T, +k.dataset.lk); }, () => { if (axl) axl.style.transform = 'translate(0,' + GC.ty + 'px) scale(' + Math.max(.55, Math.min(1.2, GC.sc)) + ',' + GC.sc + ')'; });
   page.querySelectorAll('[data-gz]').forEach(b => b.onclick = () => { const f = +b.dataset.gz; if (f) pz.zoom(f); else pz.fit(); });
   const go = v => { pz.focus(T.N[v]); ftCard(page, T, v); };
   const q = page.querySelector('#ftQ'), res = page.querySelector('#ftRes');

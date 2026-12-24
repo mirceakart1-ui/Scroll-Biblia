@@ -1480,3 +1480,7 @@ html.day .ft-q{background:#fff8ea;border-color:#c9b78f;color:#3d2e12}
 .ft-res small{opacity:.6;font-size:11px}
 .gc-in .ft-svg{max-width:none!important}
 .ft-hits path{fill:none!important;stroke:transparent!important;stroke-width:16px!important;pointer-events:stroke;cursor:pointer}
+.gc-tx p.ft-yr{margin-top:2px;font-size:12.5px;opacity:.95;color:#e0b84f}html.day .gc-tx p.ft-yr{color:#8a5f1e}
+.ft-ax{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;will-change:transform}
+.ft-ax svg{display:block;max-width:none!important}
+.ft-ax text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;stroke:none!important}
