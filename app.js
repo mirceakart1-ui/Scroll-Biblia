@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.56';
+const APP_VER = '9.57';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -834,7 +834,7 @@ function bookArtPng(b, done) {
 function bookTile(b, cls) { const bi = (window.BOOK_INFO || [])[b]; if (!bi || S.bookArt === 0) return ''; return '<span class="' + (cls || 'pd-art') + '" style="--bc:' + ((window.BOOK_SECT_COLOR || {})[bi[1]] || '#888') + '" title="' + esc(BK.ro[b]) + '">' + bIcon(b, 24) + '</span>'; }
 function dayArt(pd, d) { const a = pd.dayStart[d], e = d + 1 < pd.days.length ? pd.dayStart[d + 1] - 1 : pd.verses.length - 1; const b1 = ref(pd.verses[a]).b, b2 = ref(pd.verses[e]).b; return '<span class="pd-arts">' + bookTile(b1) + (b2 !== b1 ? bookTile(b2) : '') + '</span>'; }
 function bookArtOn() { return S.bookArt !== 0 && !!window.BOOK_INFO && bookCtx(); }
-function bookInfoOn() { return S.bookInfo !== 0 && !!window.BOOK_INFO && bookCtx(); }
+function bookInfoOn() { return S.bookInfo !== 0 && !!window.BOOK_INFO; }
 function bookArtHtml(b) {
   const bi = BOOK_INFO[b]; if (!bi) return ''; const c = (window.BOOK_SECT_COLOR || {})[bi[1]] || '#888';
   return '<div class="ba-tint" style="--bc:' + c + '"></div><div class="ba-sym" style="color:' + c + '">' + bIcon(b, 160) + '</div><div class="ba-name">' + esc(BK[S.lang === 'en' ? 'en' : 'ro'][b]) + '</div>';
@@ -1860,7 +1860,13 @@ function openExplore(g, ci, ps, pl) {
 function openVerseMore(g) {
   const l = S.lang === 'en' ? 'en' : 'ro', r = ref(g), xs = xrefs(g), main = l;
   const btn = (id, ic, t, sub) => '<button class="vm-b" data-vm2="' + id + '"><i>' + ic + '</i><span><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><em>›</em></button>';
-  const draw = (ps, pl, ci) => (ps && ps.length ? btn('p', '👤', L('Persoane', 'People'), ps.length + ' ' + L('în acest verset', 'in this verse')) : '') +
+  const bi = window.BOOK_INFO && BOOK_INFO[r.b], be = UI_EN && window.BOOK_INFO_EN && BOOK_INFO_EN[r.b];
+  const part = bi ? (bi[6] || []).findIndex(p => r.c + 1 >= p[1] && r.c + 1 <= p[2]) : -1;
+  const partName = part >= 0 ? ((be && be[4][part]) || bi[6][part][0]) : '';
+  const cx = ctxFor(r.b, r.c), cxT = n => { const t = (window.CTX_TR || {})[UI_SW ? 'sw' : UI_EN ? 'en' : '']; return t && t[n.id] ? t[n.id].t : n.t; };
+  const top = (bi ? btn('b', '📖', L('Despre carte', 'About the book') + ' · ' + esc(BK[l === 'en' ? 'en' : 'ro'][r.b]), (partName ? L('Ești în: ', 'You are in: ') + esc(partName) + ' · ' : '') + L('autor, perioadă, temă, structură', 'author, period, theme, outline')) : '') +
+    cx.map(n => btn('k' + n.id, '🏛', L('Context istoric', 'Historical context'), esc(cxT(n)))).join('');
+  const draw = (ps, pl, ci) => top + (ps && ps.length ? btn('p', '👤', L('Persoane', 'People'), ps.length + ' ' + L('în acest verset', 'in this verse')) : '') +
     (pl && pl.length ? btn('m', '📍', L('Locații', 'Places'), pl.length + ' ' + L('pe hartă', 'on the map')) : '') +
     btn('v', '🌐', L('Traduceri', 'Translations'), verAbbr(PRI) + ' · ' + verAbbr(SEC)) +
     (xs.length ? btn('x', '🔗', L('Trimiteri', 'Cross-references'), xs.length + ' ' + L('versete', 'verses')) : '') +
@@ -1870,7 +1876,9 @@ function openVerseMore(g) {
     const box = body.querySelector('#vmBox'); let ps = [], pl = [], ci = null;
     const bind = () => box.querySelectorAll('[data-vm2]').forEach(b => b.onclick = () => {
       const k = b.dataset.vm2;
-      if (k === 'p') openSheet(L('Persoane', 'People') + ' · ' + label(g, l), ps.map(i => pMiniI(i)).join(''), b2 => b2.querySelectorAll('[data-p]').forEach(x => x.onclick = () => openPerson(+x.dataset.p)), sheetOpen());
+      if (k === 'b') openBookInfo(r.b);
+      else if (k[0] === 'k') openCtx(k.slice(1));
+      else if (k === 'p') openSheet(L('Persoane', 'People') + ' · ' + label(g, l), ps.map(i => pMiniI(i)).join(''), b2 => b2.querySelectorAll('[data-p]').forEach(x => x.onclick = () => openPerson(+x.dataset.p)), sheetOpen());
       else if (k === 'm') { closeSheet(); openMap(pl, label(g, l), [r.b, r.c, pEncG(g)]); }
       else if (k === 'v') openVersions();
       else if (k === 'x') openSheet(L('Trimiteri', 'Cross-references') + ' · ' + label(g, l), '<div class="chips vm-x">' + xs.map(x => '<button class="chip" data-x="' + x.g + '">' + esc(xlabel(x, main)) + '</button>').join('') + '</div>', b2 => b2.querySelectorAll('[data-x]').forEach(c => c.onclick = () => openVerse(+c.dataset.x, true)), sheetOpen());
