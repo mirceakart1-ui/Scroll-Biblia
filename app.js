@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.58';
+const APP_VER = '9.59';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1635,7 +1635,7 @@ function guideItems() {
     ['🖼', L('Despre carte (infografic)', 'About the book (infographic)'), L('Pentru fiecare din cele 66 de cărți: autorul, perioada, tema și structura pe capitole, cu o iconiță minimalistă. Pornești iconițele și infograficul din Setări; la prima instalare sunt oprite.', 'For each of the 66 books: author, period, theme and chapter outline, with a minimal icon. Turn the icons and the infographic on in Settings; they are off on a fresh install.'), [L('Setări → Iconițele cărților / Despre carte.', 'Settings → Book icons / About the book.'), L('Apoi atinge numele cărții de sub verset.', 'Then tap the book name under the verse.')], L('Arată-mi infograficul', 'Show me the infographic'), () => { closeSheet(); openBookInfo(ref(curG()).b); }],
     ['sec', L('Studiu', 'Study')],
     [I.chron, L('Cronologie biblică', 'Biblical timeline'), L('O singură linie de la Geneza la Apocalipsa. Ciupește sau folosește +/− pentru zoom, atinge un nume pentru detalii, folosește filtrele ca să estompezi ce nu te interesează.', 'One line from Genesis to Revelation. Pinch or use +/− to zoom, tap a name for details, use the filters to dim what you do not need.'), [L('Meniu ☰ → Cronologie biblică.', 'Menu ☰ → Biblical timeline.'), L('Bara colorată de sus te duce rapid în orice epocă.', 'The colored bar at the top jumps to any era.')], L('Deschide cronologia', 'Open the timeline'), () => { closeSheet(); openChron(); }],
-    ['🌳', L('Arbore genealogic', 'Family tree'), L('Planșă cu familia de la Adam la cei 12 fii ai lui Iacov: cutii colorate după rol, pictograme din viața fiecăruia, axa anilor lumii și versetul pentru fiecare persoană. Tragi ca să te miști, ciupești pentru zoom. Are culori de zi și de noapte.', 'A chart of the family from Adam to the 12 sons of Jacob: boxes coloured by role, pictograms from each life, a years-of-the-world axis and a verse for each person. Drag to move, pinch to zoom. It has day and night colours.'), [L('Cronologie → atinge o persoană (ex. Avraam).', 'Timeline → tap a person (e.g. Abraham).'), L('În cardul persoanei, jos: „Arbore genealogic”.', 'At the bottom of the person card: “Family tree”.')], L('Deschide arborele', 'Open the tree'), () => { closeSheet(); openGChart('avraam'); }],
+    ['🌳', L('Arbore genealogic', 'Family tree'), L('Două vederi: „Planșa ilustrată” (de la Adam la cei 12 fii ai lui Iacov, cu pictograme și axa anilor lumii) și „Toate genealogiile” (toate cele ~800 de persoane legate de Adam, până la Isus, cu căutare după nume; verde = linia lui Isus). Tragi ca să te miști, ciupești pentru zoom.', 'Two views: “Illustrated chart” (Adam to the 12 sons of Jacob, with pictograms and a years-of-the-world axis) and “All genealogies” (all ~800 people linked to Adam, down to Jesus, with name search; green = the line of Jesus). Drag to move, pinch to zoom.'), [L('Cronologie → atinge o persoană (ex. Avraam).', 'Timeline → tap a person (e.g. Abraham).'), L('În cardul persoanei, jos: „Arbore genealogic”.', 'At the bottom of the person card: “Family tree”.')], L('Deschide arborele', 'Open the tree'), () => { closeSheet(); openGChart('avraam'); }],
     ['📏', L('Unități de măsură (sistem metric)', 'Units of measure (metric)'), L('Cot, siclu, efă, talant și alte 24 de unități, transformate în metri, grame și litri, fiecare cu versetul ei. Sub fiecare unitate e un convertor: scrii un număr și vezi rezultatul (300 de coți ≈ 133,5 m).', 'Cubit, shekel, ephah, talent and 24 more units, converted to metres, grams and litres, each with its verse. Under every unit is a converter: type a number and see the result (300 cubits ≈ 133.5 m).'), [L('Meniu ☰ → Citire și studiu → Dicționar → Unități de măsură.', 'Menu ☰ → Reading & study → Dictionary → Units of measure.'), L('Sau caută „cot”, „siclu”, „efă”.', 'Or search “cubit”, “shekel”, “ephah”.')], L('Deschide unitățile', 'Open the units'), () => openUnits(null, true)],
     ['📚', L('Dicționar biblic', 'Bible dictionary'), L('Mii de articole (Easton, Hitchcock), traduse în română. Cauți un nume sau un cuvânt și citești explicația.', 'Thousands of entries (Easton, Hitchcock), translated into Romanian. Search a name or word and read the entry.'), [L('Meniu ☰ → Citire și studiu → Dicționar.', 'Menu ☰ → Reading & study → Dictionary.')], L('Deschide dicționarul', 'Open the dictionary'), () => openDictSearch()],
     ['🏷', L('Biblia pe teme', 'Bible by topic'), L('Versete grupate pe teme (Nave): de exemplu iertare, rugăciune, credință.', 'Verses grouped by topic (Nave): for example forgiveness, prayer, faith.'), [L('Meniu ☰ → Citire și studiu → Biblia pe teme.', 'Menu ☰ → Reading & study → Bible by topic.')], L('Deschide temele', 'Open topics'), () => openNaveSearch()],
@@ -1716,7 +1716,7 @@ function coachSteps() {
     { el: () => q1('#study #stExit'), live: 1, pre: () => ensureStudy(1), t: L('Ieși din studiu', 'Leave study'), x: L('Totul se salvează singur. Săgeata te întoarce la versete.', 'Everything saves by itself. The arrow takes you back to the verses.'), ex: L('Atinge săgeata.', 'Tap the arrow.') },
     { el: () => q1('#sheet:not(.hidden) [data-m=chron]'), live: 1, pre: menuItem('chron'), t: L('Cronologie biblică', 'Biblical timeline'), x: L('O singură linie de la Geneza la Apocalipsa, cu evenimente, persoane și împărați.', 'One line from Genesis to Revelation with events, people and kings.'), ex: L('Atinge ca s-o deschizi.', 'Tap to open it.') },
     { el: () => q1('#chron .cr-flt') || q1('#chron'), pre: () => { if (!q1('#chron')) { closeSheet(); openChron(); } }, t: L('Filtre și zoom', 'Filters and zoom'), x: L('Ciupește sau folosește +/− pentru zoom. Filtrele estompează ce nu te interesează. Atinge un nume pentru detalii.', 'Pinch or use +/− to zoom. Filters fade what you don’t need. Tap a name for details.'), ex: L('Filtrul „Regi” → îi vezi pe David, Solomon, Ezechia pe linie.', '“Kings” filter → David, Solomon, Hezekiah on the line.') },
-    { el: () => q1('#gcPage .gc-vp'), pre: () => { if (!q1('#gcPage')) openGChart('avraam'); }, t: L('Arbore genealogic', 'Family tree'), x: L('Din cronologie, atinge o persoană; jos în cardul ei e „Arbore genealogic”. Planșa arată familia de la Adam la cei 12 fii ai lui Iacov, cu pictograme și versete.', 'From the timeline, tap a person; at the bottom of the card is “Family tree”. The chart shows the family from Adam to the 12 sons of Jacob, with pictograms and verses.'), ex: L('Atinge „Iacov” → scara spre cer, Geneza 28:12.', 'Tap “Jacob” → the ladder to heaven, Genesis 28:12.') },
+    { el: () => q1('#gcPage .gc-vp'), pre: () => { if (!q1('#gcPage')) openGChart('avraam'); }, t: L('Arbore genealogic', 'Family tree'), x: L('În cardul oricărei persoane cu familie, jos e „Arbore genealogic”. Sus alegi „Planșa ilustrată” sau „Toate genealogiile”, cu căutare după nume.', 'In the card of anyone with family, at the bottom is “Family tree”. At the top choose “Illustrated chart” or “All genealogies”, with name search.'), ex: L('Atinge „Iacov” → scara spre cer, Geneza 28:12.', 'Tap “Jacob” → the ladder to heaven, Genesis 28:12.') },
     { el: () => q1('#sheet:not(.hidden) [data-m=lib]'), live: 1, pre: () => { gcClose(); crClose(); menuItem('lib')(); }, t: L('Citire și studiu', 'Reading & study'), x: L('Salvate, planuri, dicționar, teme, numele lui Dumnezeu și versetul zilei.', 'Saved, plans, dictionary, topics, names of God and verse of the day.'), ex: L('Atinge ca să vezi lista.', 'Tap to see the list.') },
     { el: () => q1('#sheet:not(.hidden) [data-m=dict]'), pre: menuItem('dict', 1), t: L('Dicționar biblic', 'Bible dictionary'), x: L('Mii de articole (Easton, Hitchcock), traduse în română.', 'Thousands of entries (Easton, Hitchcock).'), ex: L('„Betel” → „casa lui Dumnezeu”, cu istoria locului.', '“Bethel” → “house of God”, with the place’s history.') },
     { el: () => q1('#sheet:not(.hidden) #dUnits'), pre: () => { if (!q1('#sheet:not(.hidden) #dUnits')) openDictSearch(); }, t: L('Unități de măsură', 'Units of measure'), x: L('Cot, siclu, efă, talant… în metri, grame și litri, cu un convertor sub fiecare.', 'Cubit, shekel, ephah, talent… in metres, grams and litres, with a converter under each.'), ex: L('300 de coți (corabia lui Noe) ≈ 133,5 m.', '300 cubits (Noah’s ark) ≈ 133.5 m.') },
@@ -3327,11 +3327,11 @@ function openGChart(id) {
   if (!window.GCH) return; GC.sel = id || '';
   gcClose(); const P = gcPal(), lg = [['p', L('Patriarhi', 'Patriarchs')], ['f', L('Femei', 'Women')], ['s', L('Cei 12 fii', 'The 12 sons')], ['o', L('Alte ramuri', 'Other branches')]];
   const page = document.createElement('div'); page.id = 'gcPage';
-  page.innerHTML = '<div class="gc-top"><button class="cr-ib" id="gcX" aria-label="' + L('Înapoi', 'Back') + '">‹</button><b>' + L('Arbore genealogic', 'Family tree') + '</b><button data-gz="1.25" aria-label="+">+</button><button data-gz="0.8" aria-label="−">−</button><button data-gz="0">' + L('Tot', 'All') + '</button></div><div class="gc-bar"><div class="gc-lg">' + lg.map(([k, t]) => '<span><i style="background:' + P.k[k][0] + '"></i>' + t + '</span>').join('') + '</div></div><div class="gc-vp" id="gcVp"><div class="gc-in" id="gcIn"></div></div><div class="gc-card" id="gcCard"></div><p class="hint">' + L('Anii lumii sunt calculați din vârstele din Geneza 5 și 11 (textul masoretic). Demo: de la Adam la cei 12 fii ai lui Iacov.', 'Years of the world are computed from the ages in Genesis 5 and 11 (Masoretic text). Demo: from Adam to the 12 sons of Jacob.') + '</p>';
-  document.body.appendChild(page); page.querySelector('#gcX').onclick = gcClose;
+  page.innerHTML = '<div class="gc-top"><button class="cr-ib" id="gcX" aria-label="' + L('Înapoi', 'Back') + '">‹</button><b>' + L('Arbore genealogic', 'Family tree') + '</b><button data-gz="1.25" aria-label="+">+</button><button data-gz="0.8" aria-label="−">−</button><button data-gz="0">' + L('Tot', 'All') + '</button></div>' + gcTabs('c') + '<div class="gc-bar"><div class="gc-lg">' + lg.map(([k, t]) => '<span><i style="background:' + P.k[k][0] + '"></i>' + t + '</span>').join('') + '</div></div><div class="gc-vp" id="gcVp"><div class="gc-in" id="gcIn"></div></div><div class="gc-card" id="gcCard"></div><p class="hint">' + L('Anii lumii sunt calculați din vârstele din Geneza 5 și 11 (textul masoretic). De la Adam la cei 12 fii ai lui Iacov; restul, la „Toate genealogiile”.', 'Years of the world are computed from the ages in Genesis 5 and 11 (Masoretic text). From Adam to the 12 sons of Jacob; the rest under “All genealogies”.') + '</p>';
+  document.body.appendChild(page); page.querySelector('#gcX').onclick = gcClose; gcTabsWire(page);
   { const body = page;
     const vp = body.querySelector('#gcVp'), inn = body.querySelector('#gcIn'); vp.style.background = P.bg;
-    const draw = () => { inn.innerHTML = gcSvg(); inn.querySelectorAll('[data-gc]').forEach(g => g.onclick = e => { e.stopPropagation(); if (GC.moved) return; GC.sel = g.dataset.gc; draw(); gcCard(body); gcPerson(GC.sel); }); };
+    const draw = () => { inn.innerHTML = gcSvg(); inn.querySelectorAll('[data-gc]').forEach(g => g.onclick = e => { e.stopPropagation(); if (GC.moved || (e.type === 'click' && Date.now() - (+vp.dataset.tapped || 0) < 400)) return; GC.sel = g.dataset.gc; draw(); gcCard(body); gcPerson(GC.sel); }); };
     const ap = () => inn.style.transform = 'translate(' + GC.tx + 'px,' + GC.ty + 'px) scale(' + GC.sc + ')';
     const fit = () => { const r = vp.getBoundingClientRect(); GC.sc = Math.min(r.width / GCH.w, r.height / GCH.h); GC.tx = (r.width - GCH.w * GC.sc) / 2; GC.ty = 0; ap(); };
     const focus = id => { const n = GC.N[id], r = vp.getBoundingClientRect(); GC.sc = Math.max(.75, Math.min(1.1, r.width / 520)); GC.tx = r.width / 2 - n.x * GC.sc; GC.ty = r.height * .42 - n.y * GC.sc; ap(); };
@@ -3344,11 +3344,140 @@ function openGChart(id) {
       if (p.length === 1 && st.p.length === 1) { const dx = p[0][0] - st.p[0][0], dy = p[0][1] - st.p[0][1]; if (Math.abs(dx) + Math.abs(dy) > 6) GC.moved = true; GC.tx = st.tx + dx; GC.ty = st.ty + dy; ap(); }
       else if (p.length >= 2 && st.p.length >= 2) { GC.moved = true; const d0 = Math.hypot(st.p[0][0] - st.p[1][0], st.p[0][1] - st.p[1][1]), d1 = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), r = vp.getBoundingClientRect(), cx = (p[0][0] + p[1][0]) / 2 - r.left, cy = (p[0][1] + p[1][1]) / 2 - r.top;
         const ns = Math.max(.2, Math.min(3, st.sc * d1 / d0)), f = ns / st.sc; GC.sc = ns; GC.tx = cx - (cx - st.tx) * f; GC.ty = cy - (cy - st.ty) * f; ap(); } };
-    vp.onpointerup = vp.onpointercancel = e => { pts.delete(e.pointerId); st = pts.size ? { tx: GC.tx, ty: GC.ty, sc: GC.sc, p: [...pts.values()].map(v => v.slice()) } : null; setTimeout(() => GC.moved = false, 30); };
+    vp.onpointerup = vp.onpointercancel = e => { const tap = e.type === 'pointerup' && pts.size === 1 && !GC.moved; pts.delete(e.pointerId); st = pts.size ? { tx: GC.tx, ty: GC.ty, sc: GC.sc, p: [...pts.values()].map(v => v.slice()) } : null; setTimeout(() => GC.moved = false, 30);
+      if (tap) { try { vp.releasePointerCapture(e.pointerId); } catch (x) {} const el = document.elementFromPoint(e.clientX, e.clientY), g = el && el.closest && el.closest('[data-gc]'); if (g && g.onclick) { g.onclick({ stopPropagation() {} }); vp.dataset.tapped = Date.now(); } } };
     vp.onwheel = e => { e.preventDefault(); const r = vp.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.12 : .89, e.clientX - r.left, e.clientY - r.top); };
   }
 }
 function gcClose() { const p = document.getElementById('gcPage'); if (p) p.remove(); }
+function ftNz(x) { return (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+/* ---- full family tree (all genealogies from the people db): root = the oldest known ancestor, compact Reingold–Tilford layout ---- */
+const FT = { up: null };
+function ftName(i) { const p = PEOPLE[i]; return pShort(UI_EN ? (p.e || p.n) : p.n); }
+function ftRoot(i) {
+  if (!FT.up) FT.up = {};
+  const go = (x, seen) => { if (FT.up[x]) return FT.up[x]; seen.add(x); let best = [x, 0];
+    (PEOPLE[x].fa || []).forEach(f => { if (seen.has(f) || !PEOPLE[f]) return; const r = go(f, seen); if (r[1] + 1 > best[1]) best = [r[0], r[1] + 1]; });
+    seen.delete(x); return FT.up[x] = best; };
+  return go(i, new Set())[0];
+}
+function ftKind(p, line) {
+  const r = p.r || '';
+  if (/Femeie|Împărăteas|Soție|Proorociț|Sora |Mama /.test(r)) return 'f';
+  if (line) return 'p';
+  if (/Împărat|Faraon|Tetrarh|Judecător/.test(r)) return 's';
+  if (/Preot|preot|Levit|Cântăreț/.test(r)) return 'v';
+  return 'o';
+}
+function ftBuild(root) {
+  if (FT.cache && FT.cache.root === root && FT.cache.li === trLi()) return FT.cache;
+  const kids = {}, par = {}, dep = {}, order = [root]; dep[root] = 0; par[root] = -1;
+  for (let q = 0; q < order.length; q++) { const v = order[q]; kids[v] = [];
+    (PEOPLE[v].ch || []).forEach(c => { if (PEOPLE[c] && dep[c] == null) { dep[c] = dep[v] + 1; par[c] = v; kids[v].push(c); order.push(c); } }); }
+  /* the line of Jesus, highlighted */
+  const line = new Set(); const jx = PEOPLE.findIndex(p => p.n === 'Isus');
+  if (dep[jx] != null) { for (let x = jx; x >= 0; x = par[x]) line.add(x); (PEOPLE[jx].fa || []).forEach(f => { if (dep[f] != null) for (let x = f; x >= 0 && !line.has(x); x = par[x]) line.add(x); }); }
+  const W = {}, BH = 26, VG = 34, HG = 12, IND = 30, MAXW = 720, rel = {}, LY = {}, conn = {};
+  order.forEach(v => { W[v] = Math.max(52, ftName(v).length * 6.7 + 20); });
+  /* top-down layout: children side by side under the parent while they fit; otherwise wrapped in rows hung from a spine on the left */
+  for (let q = order.length - 1; q >= 0; q--) { const v = order[q], ks = kids[v];
+    if (!ks.length) { LY[v] = { w: W[v], h: BH, bx: W[v] / 2 }; continue; }
+    const rows = [[]]; let rw = 0;
+    ks.forEach(c => { const cw = LY[c].w; if (rows[rows.length - 1].length && rw + HG + cw > MAXW) { rows.push([]); rw = 0; } rw += (rows[rows.length - 1].length ? HG : 0) + cw; rows[rows.length - 1].push(c); });
+    if (rows.length === 1) { let x = 0; const cx = []; ks.forEach(c => { cx.push(x); x += LY[c].w + HG; }); x -= HG;
+      const mid = (cx[0] + LY[ks[0]].bx + cx[cx.length - 1] + LY[ks[ks.length - 1]].bx) / 2, left = Math.min(0, mid - W[v] / 2);
+      ks.forEach((c, j) => rel[c] = [cx[j] - left, BH + VG]);
+      LY[v] = { w: Math.max(x, mid + W[v] / 2) - left, h: BH + VG + Math.max(...ks.map(c => LY[c].h)), bx: mid - left }; conn[v] = { rows, st: 0 };
+    } else { const hv = ks.find(c => line.has(c)) ?? ks.reduce((m, c) => LY[c].h > LY[m].h ? c : m, ks[0]), ot = ks.filter(c => c !== hv).map((c, j) => [c, j]).sort((a, b) => (LY[a[0]].h > 200) - (LY[b[0]].h > 200) || LY[a[0]].h - LY[b[0]].h || a[1] - b[1]).map(x => x[0]);
+      const rs = [[]]; let rw = 0; ot.forEach(c => { const cw = LY[c].w; if (rs[rs.length - 1].length && rw + HG + cw > MAXW) { rs.push([]); rw = 0; } rw += (rs[rs.length - 1].length ? HG : 0) + cw; rs[rs.length - 1].push(c); });
+      const pbx = Math.max(W[v] / 2, LY[hv].bx); let y = BH + VG, w = pbx + W[v] / 2;
+      rs.forEach(r => { let x = pbx + 18; r.forEach(c => { rel[c] = [x, y]; x += LY[c].w + HG; }); w = Math.max(w, x - HG); y += Math.max(...r.map(c => LY[c].h)) + VG; });
+      rel[hv] = [pbx - LY[hv].bx, y]; w = Math.max(w, pbx - LY[hv].bx + LY[hv].w);
+      LY[v] = { w, h: y + LY[hv].h, bx: pbx }; conn[v] = { rows: rs, hv, st: 1 }; } }
+  const N = {}, M = 24, O = {}; O[root] = [M, 20];
+  order.forEach(v => { const o = O[v]; N[v] = { x: o[0] + LY[v].bx, y: o[1] + BH / 2, w: W[v], h: BH }; kids[v].forEach(c => O[c] = [o[0] + rel[c][0], o[1] + rel[c][1]]); });
+  const w = LY[root].w + 2 * M, h = LY[root].h + 60;
+  FT.cache = { root, li: trLi(), kids, par, dep, order, line, N, conn, w, h };
+  return FT.cache;
+}
+function ftSvg(T) {
+  const P = gcPal(), N = T.N; let h = '', e = '';
+  const col = k => k === 'v' ? (P.bg === '#f6f0e2' ? ['#b7cde3', '#1d3550'] : ['#9fb3c8', '#16222f', '#7f97b0']) : P.k[k];
+  if (!T.lk) { T.lk = {}; T.order.forEach(v => { const cn = T.conn[v]; if (!cn) return; const a = N[v], top = c => N[c].y - N[c].h / 2, pb = a.y + a.h / 2;
+    if (!cn.st) { const my = top(cn.rows[0][0]) - 14; cn.rows[0].forEach(c => T.lk[c] = 'M' + a.x + ' ' + pb + 'V' + my + 'H' + N[c].x + 'V' + top(c)); return; }
+    T.lk[cn.hv] = 'M' + a.x + ' ' + pb + 'V' + top(cn.hv);
+    cn.rows.forEach(r => { const y = top(r[0]) - 14; r.forEach(c => T.lk[c] = 'M' + a.x + ' ' + pb + 'V' + y + 'H' + N[c].x + 'V' + top(c)); }); }); }
+  h += '<path d="' + Object.values(T.lk).join('') + '" style="stroke:' + P.line + ';stroke-width:1.1;fill:none;opacity:.8"/>';
+  h += '<g id="ftHi"></g><g class="ft-hits">' + Object.keys(T.lk).map(c => '<path data-lk="' + c + '" d="' + T.lk[c] + '"/>').join('') + '</g>';
+  T.order.forEach(v => { const n = N[v], p = PEOPLE[v], k = ftKind(p, T.line.has(v)), c = col(k);
+    h += '<g class="gc-n" data-ft="' + v + '"><rect x="' + (n.x - n.w / 2) + '" y="' + (n.y - n.h / 2) + '" width="' + n.w + '" height="' + n.h + '" rx="7" style="fill:' + c[0] + ';stroke:' + (c[2] || 'rgba(127,127,127,.35)') + ';stroke-width:' + (c[2] ? 1.1 : .6) + '"/><text x="' + n.x + '" y="' + (n.y + 4) + '" text-anchor="middle" style="fill:' + c[1] + ';font-size:11.5px;font-weight:' + (k === 'p' ? 600 : 400) + '">' + esc(ftName(v)) + '</text></g>'; });
+  return '<svg class="gc-svg ft-svg" viewBox="0 0 ' + T.w + ' ' + T.h + '" style="width:' + T.w + 'px!important;height:' + T.h + 'px!important">' + h + '<rect id="ftSel" x="0" y="0" width="0" height="0" rx="9" style="fill:none;stroke:' + P.sel + ';stroke-width:3;pointer-events:none"/></svg>';
+}
+function ftHi(body, T, links, boxes) {
+  const g = body.querySelector('#ftHi'), P = gcPal(); if (!g) return;
+  g.innerHTML = links.map(c => '<path d="' + T.lk[c] + '" style="stroke:' + P.sel + ';stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round"/>').join('') + (boxes || []).map(v => { const n = T.N[v]; return '<rect x="' + (n.x - n.w / 2 - 3) + '" y="' + (n.y - n.h / 2 - 3) + '" width="' + (n.w + 6) + '" height="' + (n.h + 6) + '" rx="9" style="fill:' + P.sel + ';opacity:.35"/>'; }).join('');
+}
+function ftLink(body, T, c) {
+  const pa = T.par[c], c0 = body.querySelector('#gcCard'), sel = body.querySelector('#ftSel'); if (pa == null || pa < 0 || !c0) return;
+  if (sel) sel.setAttribute('width', 0); ftHi(body, T, [c], [pa, c]);
+  const ch = PEOPLE[c], fem = ftKind(ch) === 'f', l = S.lang === 'en' ? 'en' : 'ro';
+  c0.innerHTML = '<div class="gc-tx"><b>' + esc(ftName(pa)) + ' → ' + esc(ftName(c)) + '</b><i> · ' + esc(L('generațiile ', 'generations ') + (T.dep[pa] + 1) + '–' + (T.dep[c] + 1)) + '</i><p>' + esc(fem ? L(ftName(c) + ' este fiica lui ' + ftName(pa) + '.', ftName(c) + ' is the daughter of ' + ftName(pa) + '.') : L(ftName(c) + ' este fiul lui ' + ftName(pa) + '.', ftName(c) + ' is the son of ' + ftName(pa) + '.')) + '</p><button class="tr-ref gc-pp" data-fl="' + pa + '">↑ ' + esc(ftName(pa)) + '</button> <button class="tr-ref gc-pp" data-fl="' + c + '">↓ ' + esc(ftName(c)) + '</button> ' + pRefBtn(ch.f, l) + '</div>';
+  c0.querySelectorAll('[data-fl]').forEach(b => b.onclick = () => ftCard(body, T, +b.dataset.fl));
+  const rb = c0.querySelector('.cs-v'); if (rb) rb.onclick = () => { document.documentElement.classList.add('sheet-over'); openChapter(+rb.dataset.g); };
+}
+function ftCard(body, T, v) {
+  const c = body.querySelector('#gcCard'); if (!c) return; const sel = body.querySelector('#ftSel');
+  if (v == null || !T.N[v]) { if (sel) sel.setAttribute('width', 0); ftHi(body, T, []); c.innerHTML = '<div class="gc-tx"><b>' + esc(L(T.order.length + ' de persoane', T.order.length + ' people')) + '</b><p>' + L('Atinge o cutie sau o linie. Caută un nume mai sus. Verde = linia lui Isus (Matei 1; Luca 3).', 'Tap a box or a line. Search a name above. Green = the line of Jesus (Matthew 1; Luke 3).') + '</p></div>'; return; }
+  ftHi(body, T, [v, ...(T.kids[v] || [])].filter(x => T.lk[x])); const n = T.N[v], p = PEOPLE[v]; if (sel) { sel.setAttribute('x', n.x - n.w / 2 - 3); sel.setAttribute('y', n.y - n.h / 2 - 3); sel.setAttribute('width', n.w + 6); sel.setAttribute('height', n.h + 6); }
+  const l = S.lang === 'en' ? 'en' : 'ro', pa = T.par[v], ks = T.kids[v] || [];
+  const rel = (pa >= 0 ? L('Părinte: ', 'Parent: ') + ftName(pa) : '') + (ks.length ? (pa >= 0 ? ' · ' : '') + L('Copii: ', 'Children: ') + ks.slice(0, 4).map(ftName).join(', ') + (ks.length > 4 ? ' +' + (ks.length - 4) : '') : '');
+  c.innerHTML = '<div class="gc-tx"><b>' + esc(ftName(v)) + '</b><i> · ' + esc(L('generația ', 'generation ') + (T.dep[v] + 1)) + (p.r && p.r !== 'Bărbat' && !UI_EN ? ' · ' + esc(p.r) : '') + '</i><p>' + esc(rel) + '</p><button class="tr-ref gc-pp" data-fp="' + v + '">👤 ' + L('Fișa persoanei', 'Person card') + '</button> ' + pRefBtn(p.f, l) + '</div>';
+  c.querySelector('[data-fp]').onclick = () => { document.documentElement.classList.add('sheet-over'); openPerson(v); };
+  const rb = c.querySelector('.cs-v'); if (rb) rb.onclick = () => { document.documentElement.classList.add('sheet-over'); openChapter(+rb.dataset.g); };
+}
+function gcPanZoom(vp, inn, dims, byW, onTap) {
+  const ap = () => inn.style.transform = 'translate(' + GC.tx + 'px,' + GC.ty + 'px) scale(' + GC.sc + ')';
+  const fit = () => { const r = vp.getBoundingClientRect(), d = dims(); GC.sc = Math.max(.08, byW ? r.width / d.w : Math.min(r.width / d.w, r.height / d.h)); GC.tx = (r.width - d.w * GC.sc) / 2; GC.ty = 0; ap(); };
+  const focus = n => { const r = vp.getBoundingClientRect(); GC.sc = Math.max(.75, Math.min(1.1, r.width / 520)); GC.tx = r.width / 2 - n.x * GC.sc; GC.ty = r.height * .42 - n.y * GC.sc; ap(); };
+  const zoom = (f, cx, cy) => { const r = vp.getBoundingClientRect(); cx = cx == null ? r.width / 2 : cx; cy = cy == null ? r.height / 2 : cy; const ns = Math.max(.08, Math.min(3, GC.sc * f)); f = ns / GC.sc; GC.tx = cx - (cx - GC.tx) * f; GC.ty = cy - (cy - GC.ty) * f; GC.sc = ns; ap(); };
+  const pts = new Map(); let st = null;
+  vp.onpointerdown = e => { vp.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); GC.moved = false; st = { tx: GC.tx, ty: GC.ty, sc: GC.sc, p: [...pts.values()].map(v => v.slice()) }; };
+  vp.onpointermove = e => { if (!pts.has(e.pointerId) || !st) return; pts.set(e.pointerId, [e.clientX, e.clientY]); const p = [...pts.values()];
+    if (p.length === 1 && st.p.length === 1) { const dx = p[0][0] - st.p[0][0], dy = p[0][1] - st.p[0][1]; if (Math.abs(dx) + Math.abs(dy) > 6) GC.moved = true; GC.tx = st.tx + dx; GC.ty = st.ty + dy; ap(); }
+    else if (p.length >= 2 && st.p.length >= 2) { GC.moved = true; const d0 = Math.hypot(st.p[0][0] - st.p[1][0], st.p[0][1] - st.p[1][1]), d1 = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), r = vp.getBoundingClientRect(), cx = (p[0][0] + p[1][0]) / 2 - r.left, cy = (p[0][1] + p[1][1]) / 2 - r.top;
+      const ns = Math.max(.08, Math.min(3, st.sc * d1 / d0)), f = ns / st.sc; GC.sc = ns; GC.tx = cx - (cx - st.tx) * f; GC.ty = cy - (cy - st.ty) * f; ap(); } };
+  vp.onpointerup = vp.onpointercancel = e => { const tap = e.type === 'pointerup' && pts.size === 1 && !GC.moved; pts.delete(e.pointerId); st = pts.size ? { tx: GC.tx, ty: GC.ty, sc: GC.sc, p: [...pts.values()].map(v => v.slice()) } : null; setTimeout(() => GC.moved = false, 30);
+    if (tap && onTap) { try { vp.releasePointerCapture(e.pointerId); } catch (x) {} onTap(document.elementFromPoint(e.clientX, e.clientY)); } };
+  vp.onwheel = e => { e.preventDefault(); const r = vp.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.12 : .89, e.clientX - r.left, e.clientY - r.top); };
+  return { ap, fit, focus, zoom };
+}
+function openFTree(pi) {
+  if (!window.PEOPLE) { loadPeople(() => window.PEOPLE && openFTree(pi)); return; }
+  gcClose(); const root = ftRoot(pi), T = ftBuild(root), P = gcPal();
+  const lg = [['p', L('Linia lui Isus', 'Line of Jesus')], ['s', L('Regi, judecători', 'Kings, judges')], ['v', L('Preoți, leviți', 'Priests, Levites')], ['f', L('Femei', 'Women')], ['o', L('Alții', 'Others')]];
+  const pc = k => k === 'v' ? (P.bg === '#f6f0e2' ? '#b7cde3' : '#9fb3c8') : P.k[k][0];
+  const page = document.createElement('div'); page.id = 'gcPage';
+  page.innerHTML = '<div class="gc-top"><button class="cr-ib" id="gcX" aria-label="' + L('Înapoi', 'Back') + '">‹</button><b>' + L('Arbore genealogic', 'Family tree') + '</b><button data-gz="1.25" aria-label="+">+</button><button data-gz="0.8" aria-label="−">−</button><button data-gz="0">' + L('Tot', 'All') + '</button></div>' + gcTabs(GCH && gcIdOf(PEOPLE[pi].n) ? 'f' : 'f', pi) + '<div class="gc-bar"><input id="ftQ" class="ft-q" type="search" placeholder="' + esc(L('Caută în arbore…', 'Search the tree…')) + '"><div class="ft-res" id="ftRes"></div><div class="gc-lg">' + lg.map(([k, t]) => '<span><i style="background:' + pc(k) + '"></i>' + t + '</span>').join('') + '</div></div><div class="gc-vp" id="gcVp"><div class="gc-in" id="gcIn"></div></div><div class="gc-card" id="gcCard"></div><p class="hint">' + L('Toate legăturile de familie din baza de persoane (STEPBible TIPNR), pornind de la cel mai vechi strămoș cunoscut' + (root === pi ? '' : ' (' + ftName(root) + ')') + '. Fiecare persoană apare o dată, sub primul părinte găsit.', 'Every family link in the people database (STEPBible TIPNR), starting from the oldest known ancestor' + (root === pi ? '' : ' (' + ftName(root) + ')') + '. Each person appears once, under the first parent found.') + '</p>';
+  document.body.appendChild(page); page.querySelector('#gcX').onclick = gcClose; gcTabsWire(page, pi);
+  const vp = page.querySelector('#gcVp'), inn = page.querySelector('#gcIn'); vp.style.background = P.bg;
+  inn.innerHTML = ftSvg(T); const pz = gcPanZoom(vp, inn, () => T, 1, el => { if (!el || !el.closest) return; const g = el.closest('[data-ft]'); if (g) { ftCard(page, T, +g.dataset.ft); return; } const k = el.closest('[data-lk]'); if (k) ftLink(page, T, +k.dataset.lk); });
+  page.querySelectorAll('[data-gz]').forEach(b => b.onclick = () => { const f = +b.dataset.gz; if (f) pz.zoom(f); else pz.fit(); });
+  const go = v => { pz.focus(T.N[v]); ftCard(page, T, v); };
+  const q = page.querySelector('#ftQ'), res = page.querySelector('#ftRes');
+  q.oninput = () => { const s = ftNz(q.value.trim()); if (s.length < 2) { res.innerHTML = ''; return; }
+    const hits = T.order.filter(v => ftNz(PEOPLE[v].n).includes(s) || ftNz(PEOPLE[v].e || '').includes(s)).slice(0, 8);
+    res.innerHTML = hits.length ? hits.map(v => '<button data-fq="' + v + '">' + esc(ftName(v)) + ' <small>' + (T.dep[v] + 1) + '</small></button>').join('') : '<small>' + L('Nu e în acest arbore', 'Not in this tree') + '</small>'; };
+  res.onclick = e => { const b = e.target.closest('[data-fq]'); if (!b) return; res.innerHTML = ''; q.value = ''; q.blur(); go(+b.dataset.fq); };
+  requestAnimationFrame(() => { if (T.N[pi]) go(pi); else { pz.fit(); ftCard(page, T, null); } });
+}
+function gcTabs(on, pi) {
+  return '<div class="gc-tabs"><button data-gt="c"' + (on === 'c' ? ' class="on"' : '') + '>' + L('Planșa ilustrată', 'Illustrated chart') + '</button><button data-gt="f"' + (on === 'f' ? ' class="on"' : '') + '>' + L('Toate genealogiile', 'All genealogies') + '</button></div>';
+}
+function gcTabsWire(page, pi) {
+  page.querySelectorAll('[data-gt]').forEach(b => b.onclick = () => { if (b.classList.contains('on')) return;
+    if (b.dataset.gt === 'f') { loadPeople(() => { const n = GCH && GCH.nodes.find(x => x[0] === GC.sel); let i = pi; if (i == null || i < 0) { const dbn = n ? n[6] : GCH && GCH.sonDb && GCH.sonDb[GC.sel]; i = PEOPLE.findIndex(p => p.n === (dbn || 'Avraam')); } openFTree(i); }); }
+    else openGChart(pi != null && pi >= 0 ? gcIdOf(PEOPLE[pi].n) || 'avraam' : 'avraam'); });
+}
 function gcCard(body) {
   const c = body.querySelector('#gcCard'), G = GCH, li = trLi(), id = GC.sel; if (!c) return;
   if (!id) { c.innerHTML = '<div class="gc-tx"><b>' + L('Atinge o cutie', 'Tap a box') + '</b><p>' + L('Trage ca să te miști pe planșă; ciupește sau folosește + și − pentru zoom.', 'Drag to move around; pinch or use + and − to zoom.') + '</p></div>'; return; }
@@ -3884,10 +4013,10 @@ function openPerson(i) {
   h += '<div class="xbar"><button class="xb" data-cx="all">' + L('Toate mențiunile', 'All mentions') + ' <small>' + p.c + '</small></button>' + (used.length ? '<button class="xb" data-cx="src">* ' + L('Surse', 'Sources') + '</button>' : '') + '</div>';
   h += '<p class="cs-note"><sup class="cs" data-cs="__tipnr">*</sup> ' + L('Date despre familie și mențiuni: STEPBible TIPNR (CC BY 4.0). Textul în română e scris pentru aplicație și rezumă relatarea biblică.', 'Family and mention data: STEPBible TIPNR (CC BY 4.0).') + '</p>';
   const tid = gcIdOf(p.n);
-  if (tid) h += '<button class="tr-open" data-tree="' + tid + '"><span class="tr-oi">' + I.tree + '</span><span><b>' + L('Arbore genealogic', 'Family tree') + '</b><small>' + L('Locul lui în familia patriarhilor', 'Their place among the patriarchs’ family') + '</small></span>›</button>';
+  if (tid || (p.fa && p.fa.length) || (p.ch && p.ch.length)) h += '<button class="tr-open" data-tree="' + (tid || '#' + i) + '"><span class="tr-oi">' + I.tree + '</span><span><b>' + L('Arbore genealogic', 'Family tree') + '</b><small>' + (tid ? L('Locul lui în familia patriarhilor', 'Their place among the patriarchs’ family') : L('Strămoși și urmași, toate genealogiile', 'Ancestors and descendants, all genealogies')) + '</small></span>›</button>';
   ctxOverlay(pShort(p.n), h, ov => {
     ov.querySelector('.ctx-card').classList.add('pp-card');
-    const tb = ov.querySelector('[data-tree]'); if (tb) tb.addEventListener('click', ev => { ev.stopPropagation(); ov.remove(); openGChart(tb.dataset.tree); });
+    const tb = ov.querySelector('[data-tree]'); if (tb) tb.addEventListener('click', ev => { ev.stopPropagation(); ov.remove(); const t = tb.dataset.tree; if (t[0] === '#') openFTree(+t.slice(1)); else openGChart(t); });
     loadChron(() => { let md = 'm', k = CHRON.it.findIndex(it => it[1] === p.e && crPersonIdx(it) === i); if (k < 0) { md = 'g'; k = CHRON.gi.findIndex(it => it[1] === p.e && crPersonIdx(it) === i); }
       if (k < 0 || !ov.isConnected) return; const b = document.createElement('button'); b.className = 'cr-go'; b.innerHTML = I.chron + L('Vezi în cronologie', 'Show on timeline'); b.onclick = ev => { ev.stopPropagation(); ov.remove(); CR.mode = md; openChron(md === 'g' ? 'g' : CHRON.it[k][2]); setTimeout(() => crGoItem(k), 60); }; const bd = ov.querySelector('.ctx-bd'); bd.insertBefore(b, bd.firstChild); });
     ov.querySelector('.ctx-bd').addEventListener('click', e => {

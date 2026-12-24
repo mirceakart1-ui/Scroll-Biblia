@@ -1465,3 +1465,18 @@ html.day .sw-wrap>.item{background:#f6f2ea}
 .sw-act svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;transform:scale(calc(.8 + var(--k)*.2));transition:transform 120ms}
 .sw-act.arm{background:#c0392b}
 @media (prefers-reduced-motion:reduce){*{animation-duration:1ms!important;transition-duration:1ms!important}}
+
+/* full genealogy tree */
+.gc-tabs{display:flex;gap:6px;margin:0 0 8px}
+.gc-tabs button{flex:1;height:34px;border-radius:10px;background:#2f2015;border:.5px solid #6b5236;color:#e9d6ad;font-size:13.5px}
+.gc-tabs button.on{background:#e0b84f;color:#2a1c0c;border-color:#e0b84f;font-weight:600}
+html.day .gc-tabs button{background:#fff8ea;border-color:#c9b78f;color:#5b4520}
+html.day .gc-tabs button.on{background:#b0874a;color:#fff;border-color:#b0874a}
+.ft-q{flex:1 1 160px;min-width:0;height:34px;border-radius:10px;padding:0 10px;font-size:14px;background:#2f2015;border:.5px solid #6b5236;color:#f3e6cc}
+html.day .ft-q{background:#fff8ea;border-color:#c9b78f;color:#3d2e12}
+.ft-res{flex-basis:100%;display:flex;flex-wrap:wrap;gap:5px}
+.ft-res:empty{display:none}
+.ft-res button{height:30px;border-radius:15px;padding:0 11px;font-size:13px;background:rgba(224,184,79,.18);border:.5px solid #e0b84f;color:inherit}
+.ft-res small{opacity:.6;font-size:11px}
+.gc-in .ft-svg{max-width:none!important}
+.ft-hits path{fill:none!important;stroke:transparent!important;stroke-width:16px!important;pointer-events:stroke;cursor:pointer}
