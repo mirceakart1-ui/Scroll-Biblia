@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.57';
+const APP_VER = '9.58';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -846,7 +846,7 @@ function openBookInfo(b) {
   const parts = bi[6], w = p => Math.max(4, (p[2] - p[1] + 1) / nch * 100);
   const h = '<div class="binfo-card" style="--bc:' + c + '">' +
     '<div class="bi-head"><div class="bi-sym">' + bIcon(b, 36) + '</div><div><div class="bi-sec">' + esc(bi[1]) + ' · ' + L('cartea ', 'book ') + (b + 1) + L(' din 66', ' of 66') + '</div><h3>' + esc(BK[main][b]) + '</h3></div></div>' +
-    '<div class="bi-stats"><div><b>' + nch + '</b><small>' + L('capitole', 'chapters') + '</small></div><div><b>' + nv + '</b><small>' + L('versete', 'verses') + '</small></div><div><b>' + Math.max(1, Math.round(nv / 18)) + ' min</b><small>' + L('lectură', 'reading') + '</small></div></div>' +
+    '<div class="bi-stats"><div><b>' + odo(nch) + '</b><small>' + L('capitole', 'chapters') + '</small></div><div><b>' + odo(nv) + '</b><small>' + L('versete', 'verses') + '</small></div><div><b>' + Math.max(1, Math.round(nv / 18)) + ' min</b><small>' + L('lectură', 'reading') + '</small></div></div>' +
     '<div class="bi-row"><span>✍️ ' + L('Autor', 'Author') + '</span><b>' + esc(bi[2]) + '</b></div>' +
     '<div class="bi-row"><span>🕰️ ' + L('Perioadă', 'Period') + '</span><b>' + esc(bi[3]) + '</b></div>' +
     '<div class="bi-theme">' + esc(bi[4]) + '</div>' +
@@ -856,6 +856,7 @@ function openBookInfo(b) {
     '<p class="hint">' + L('Autorul și perioada: tradiția, iar unde cercetarea modernă diferă, apare „discutat”. Orientativ, după Easton’s Bible Dictionary (1897) și International Standard Bible Encyclopedia (1915).', 'Author and period follow tradition; “debated” marks where modern scholarship differs. Orientative, after Easton’s Bible Dictionary (1897) and the International Standard Bible Encyclopedia (1915).') + '</p></div>';
   openSheet(L('Despre carte', 'About the book'), h, body => {
     const k = body.querySelector('[data-bigo]'); if (k) k.onclick = () => { closeSheet(); setMode('read', +k.dataset.bigo); };
+    odoRoll(body, 0); decode(body.querySelector('.bi-head h3'), BK[main][b]);
   });
 }
 function fillCard(el, it) {
@@ -959,7 +960,8 @@ function updateStats() {
   } else { p = pct(readCount, TOTAL); lbl = L('Biblia parcursă ', 'Bible read ') + fmtPct(p); }
   $('#pfill').style.width = Math.max(p, .6) + '%';
   $('#plabel').textContent = lbl; $('#plabel').className = lblCls;
-  $('#stats').textContent = '🔥 ' + s + (s === 1 ? L(' zi', ' day') : L(' zile', ' days')) + '  ·  ' + n + (n === 1 ? L(' verset azi', ' verse today') : L(' versete azi', ' verses today'));
+  { const st = $('#stats'), pv = st._v || [s, n]; st.innerHTML = '🔥 ' + odo(s) + (s === 1 ? L(' zi', ' day') : L(' zile', ' days')) + '  ·  ' + odo(n) + (n === 1 ? L(' verset azi', ' verse today') : L(' versete azi', ' verses today'));
+    if (st._v && (pv[0] !== s || pv[1] !== n)) { const ds = st.querySelectorAll('.odn'); if (pv[0] !== s) odoRoll({ querySelectorAll: () => [ds[0]] }, pv[0]); if (pv[1] !== n) odoRoll({ querySelectorAll: () => [ds[1]] }, pv[1]); } st._v = [s, n]; }
   pushWidget();
 }
 let wLast = '', wT = 0;
@@ -1143,9 +1145,55 @@ function applyA11y() {
   r.classList.toggle('zoomok', !S.zlock); r.classList.toggle('vsh', S.vsh !== 0);
 }
 applyA11y();
-function toastUndo(m, undo) { const t = $('#toast'); t.innerHTML = '<span></span> <button class="tundo">' + L('Anulează', 'Undo') + '</button>'; t.firstChild.textContent = m; t.classList.add('show', 'act'); clearTimeout(t._t); const hide = () => { t.classList.remove('show', 'act'); }; t.querySelector('.tundo').onclick = () => { undo(); hide(); }; t._t = setTimeout(hide, 5000); }
+/* ===== micro-interactions: theme wipe, odometer, text decode, toast stack, checkmark draw, swipe + delete collapse ===== */
+const RM = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+function themeWipe(ev, change) {
+  const x = ev && ev.clientX != null ? ev.clientX : innerWidth / 2, y = ev && ev.clientY != null ? ev.clientY : innerHeight / 2;
+  if (!document.startViewTransition || RM()) { change(); return; }
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(change).ready.then(() => document.documentElement.animate({ clipPath: ['circle(0 at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] }, { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+}
+/* odometer: digits roll like a mechanical counter; keeps existing columns so only transforms change */
+function odo(n) { return '<span class="odn" data-v="' + n + '">' + String(n).split('').map(d => /\d/.test(d) ? '<span class="odo"><span class="odo-col" style="transform:translateY(-' + d * 10 + '%)">' + '0123456789'.split('').map(k => '<span>' + k + '</span>').join('') + '</span></span>' : d).join('') + '</span>'; }
+function odoRoll(root, from) { if (RM()) return; root.querySelectorAll('.odn').forEach(el => { const cols = el.querySelectorAll('.odo-col'), v = el.dataset.v, f = String(from != null ? from : 0).padStart(v.length, '0'); cols.forEach((c, i) => { const fd = /\d/.test(f[i]) ? +f[i] : 0; c.style.transition = 'none'; c.style.transform = 'translateY(-' + fd * 10 + '%)'; }); el.offsetWidth; cols.forEach((c, i) => { c.style.transition = ''; c.style.transitionDelay = (cols.length - i) * 30 + 'ms'; c.style.transform = 'translateY(-' + v.replace(/\D/g, '')[i] * 10 + '%)'; }); }); }
+/* text decode: random letters settle left to right */
+function decode(el, text, ms) { if (!el) return; if (RM()) { el.textContent = text; return; } ms = ms || 650; const ch = 'ABCDEFGHIJKLMNOPRSTUVZĂÂÎȘȚ'; const t0 = performance.now();
+  (function f(now) { const p = Math.min((now - t0) / ms, 1), k = Math.floor(p * text.length); el.textContent = text.slice(0, k) + text.slice(k).split('').map(c => c === ' ' ? ' ' : ch[Math.random() * ch.length | 0]).join(''); if (p < 1) requestAnimationFrame(f); })(t0); }
+/* toast stack (newest in front, older ones smaller behind; tap the stack to fan it out; swipe sideways to dismiss) */
+function toastStack() { let w = document.getElementById('toasts'); if (!w) { w = document.createElement('div'); w.id = 'toasts'; document.body.appendChild(w); w.addEventListener('click', e => { if (!e.target.closest('button')) w.classList.toggle('open'); }); } return w; }
+function toastRelayout() { const w = toastStack(); const ts = [...w.querySelectorAll('.tst:not(.out)')].reverse(); ts.forEach((t, i) => { t.style.setProperty('--i', i); t.style.zIndex = 50 - i; t.classList.toggle('hid', i > 2); }); if (!ts.length) w.classList.remove('open'); }
+function toastPush(build, ms) { const w = toastStack(), t = document.createElement('div'); t.className = 'tst in'; build(t); w.appendChild(t); requestAnimationFrame(() => requestAnimationFrame(() => t.classList.remove('in'))); toastRelayout();
+  const kill = () => { if (t.classList.contains('out')) return; t.classList.add('out'); toastRelayout(); setTimeout(() => { t.remove(); toastRelayout(); }, 320); };
+  let left = ms, t0 = Date.now(), tm = setTimeout(kill, left);
+  t.onpointerenter = () => { clearTimeout(tm); left -= Date.now() - t0; }; t.onpointerleave = () => { t0 = Date.now(); tm = setTimeout(kill, Math.max(800, left)); };
+  let sx = null; t.addEventListener('pointerdown', e => { sx = e.clientX; t.style.transition = 'none'; });
+  t.addEventListener('pointermove', e => { if (sx == null) return; const dx = e.clientX - sx; t.style.transform = 'translateX(' + dx + 'px)'; t.style.opacity = String(1 - Math.min(1, Math.abs(dx) / 160)); });
+  const up = e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; t.style.transition = ''; t.style.opacity = ''; if (Math.abs(dx) > 70) { hap(0); t.style.transform = 'translateX(' + (dx > 0 ? 400 : -400) + 'px)'; clearTimeout(tm); setTimeout(kill, 10); } else t.style.transform = ''; };
+  t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up);
+  return kill; }
+/* checkmark that draws itself */
+let PLAN_JUST = -1;
+const CHECK = '<svg viewBox="0 0 24 24" class="ck"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg>';
+/* swipe a list row left to reveal delete; past 40% it deletes (collapse + undo toast) */
+function swipeRows(body, sel, onDel) {
+  body.querySelectorAll(sel).forEach(row => {
+    if (row._sw) return; row._sw = 1; const wrap = document.createElement('div'); wrap.className = 'sw-wrap'; row.parentNode.insertBefore(wrap, row); wrap.appendChild(row);
+    const act = document.createElement('div'); act.className = 'sw-act'; act.innerHTML = I.trash; wrap.insertBefore(act, row);
+    let sx = null, sy = 0, dx = 0, lock = 0; const W = () => wrap.offsetWidth;
+    row.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; dx = 0; lock = 0; });
+    row.addEventListener('pointermove', e => { if (sx == null) return; const ddx = e.clientX - sx, ddy = e.clientY - sy; if (!lock) { if (Math.abs(ddx) > 8 && Math.abs(ddx) > Math.abs(ddy)) { lock = 1; row.setPointerCapture(e.pointerId); row.style.transition = 'none'; } else if (Math.abs(ddy) > 8) { sx = null; return; } else return; }
+      dx = Math.min(0, ddx); const max = 90; if (dx < -max) dx = -max + (dx + max) * .3 * (W() > 300 ? 2.5 : 1); row.style.transform = 'translateX(' + dx + 'px)'; const k = Math.min(1, -dx / (W() * .4)); act.style.setProperty('--k', k.toFixed(2)); act.classList.toggle('arm', -dx > W() * .4); });
+    const up = () => { if (sx == null) return; sx = null; if (!lock) return; row._moved = Date.now(); row.style.transition = ''; if (-dx > W() * .4) { hap(1); row.style.transform = 'translateX(-110%)'; setTimeout(() => collapse(wrap).then(() => onDel(row)), 160); } else { row.style.transform = ''; act.classList.remove('arm'); } };
+    row.addEventListener('pointerup', up); row.addEventListener('pointercancel', up);
+    row.addEventListener('click', e => { if (row._moved && Date.now() - row._moved < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+  });
+}
+/* delete collapse: fade/scale, then height to 0, so the list doesn't jump */
+function collapse(el) { if (RM() || !el.animate) { el.remove(); return Promise.resolve(); }
+  return el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.95) translateX(-8px)' }], { duration: 180, easing: 'ease-out', fill: 'forwards' }).finished.then(() => { const h = el.offsetHeight; return el.animate([{ height: h + 'px' }, { height: '0px', marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).finished; }).then(() => el.remove()); }
+function toastUndo(m, undo) { let kill; kill = toastPush(t => { t.innerHTML = '<span></span> <button class="tundo">' + L('Anulează', 'Undo') + '</button>'; t.firstChild.textContent = m; t.querySelector('.tundo').onclick = e => { e.stopPropagation(); undo(); kill && kill(); }; }, 5000); }
 window.sbToast = m => toast(m);
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('act'); t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1600); }
+function toast(m) { const w = document.getElementById('toasts'), last = w && w.lastElementChild; if (last && !last.classList.contains('out') && last.textContent === m) return; toastPush(t => { t.textContent = m; }, 2200); }
 function curG() { const it = itemAt(cur()); return it ? it.g : 0; }
 function refresh() { slots.forEach(s => s._key = null); layout(0, false); }
 
@@ -1363,7 +1411,8 @@ function openSaved(which) {
   }
   openSheet(L('Versetele mele', 'My verses'), h, body => {
     body.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { sheetStack.pop(); openSaved(b.dataset.w); });
-    body.querySelectorAll('[data-del]').forEach(b => b.onclick = ev => { ev.stopPropagation(); delete S.liked[b.dataset.del]; persist(); refresh(); sheetStack.pop(); openSaved(which); });
+    body.querySelectorAll('[data-del]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const g = b.dataset.del, at = S.liked[g], row = b.closest('.item'); delete S.liked[g]; persist(); refresh(); collapse(row.closest('.sw-wrap') || row); toastUndo(L('Scos din apreciate', 'Removed from liked'), () => { S.liked[g] = at; persist(); refresh(); sheetStack.pop(); openSaved(which); }); });
+    swipeRows(body, '.item[data-g]', row => { const g = row.dataset.g, at = S.liked[g]; if (at == null) return; delete S.liked[g]; persist(); refresh(); toastUndo(L('Scos din apreciate', 'Removed from liked'), () => { S.liked[g] = at; persist(); refresh(); sheetStack.pop(); openSaved(which); }); });
     body.querySelectorAll('.item').forEach(it => it.onclick = () => openVerse(+it.dataset.g, true));
     body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openCollection(b.dataset.open));
     const nb = body.querySelector('[data-new]'); nb && (nb.onclick = () => openNewCollection());
@@ -1388,7 +1437,10 @@ function openCollection(id) {
   if (!isAll && gs.length) h += '<p class="hint">' + L('🗑 scoate versetul doar din această colecție.', '🗑 removes the verse from this collection only.') + '</p>';
   openSheet(isAll ? L('Toate salvatele', 'All saved') : c.name, h, body => {
     body.querySelectorAll('.item').forEach(it => it.onclick = () => openVerse(+it.dataset.g, true));
-    body.querySelectorAll('[data-del]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const g = +b.dataset.del; if (isAll) unsaveVerse(g); else { delete c.items[g]; persist(); } sheetStack.pop(); openCollection(id); });
+    const rm = g => { const snap = { s: S.saved[g], cols: S.cols.map(k => k.items[g]) }; if (isAll) unsaveVerse(g); else { delete c.items[g]; persist(); }
+      toastUndo(L('Scos din salvate', 'Removed from saved'), () => { if (snap.s != null) S.saved[g] = snap.s; S.cols.forEach((k, i) => { if (snap.cols[i] != null) k.items[g] = snap.cols[i]; }); persist(); refresh(); sheetStack.pop(); openCollection(id); }); };
+    body.querySelectorAll('[data-del]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const row = b.closest('.item'); rm(+b.dataset.del); collapse(row.closest('.sw-wrap') || row); });
+    swipeRows(body, '.item[data-g]', row => rm(+row.dataset.g));
     if (!isAll) {
       body.querySelector('#ren').onclick = () => body.querySelector('#renbox').classList.toggle('hidden');
       body.querySelector('#rnok').onclick = () => { const v = body.querySelector('#rnv').value.trim(); if (v) { c.name = v; persist(); } sheetStack.pop(); openCollection(id); };
@@ -2449,7 +2501,7 @@ function openPlanDetail(id) {
   const pos = st.pos != null && st.pos > 0 && st.pos < pd.verses.length ? st.pos : null; let posDay = -1; if (pos != null) for (let d = 0; d < pd.days.length; d++) if (pd.dayStart[d] <= pos) posDay = d; else break;
   const posLbl = pos != null ? slabel(pd.verses[pos], l) : '';
   h += '<button class="btn" id="cont">' + I.book + (pos != null ? L(' Continuă de unde ai rămas', ' Continue where you left off') + ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : L(' Continuă cu ziua ', ' Continue with day ') + (pp.next + 1)) + '</button>';
-  h += pd.days.map((day, d) => { const x = dayStat(pd, st, d); const ds = S.plans[id] ? dayStatus(id, d) : (x.done ? 'done' : 'ahead'); return '<div class="pday ' + (x.done ? 'done' : '') + ' st-' + ds + (d === pp.next ? ' next' : '') + '"><button class="chk" data-d="' + d + '">' + (x.done ? '✓' : '') + '</button><button class="pdl" data-go="' + d + L('"><b>Ziua ', '"><b>Day ') + (d + 1) + '</b><span>' + esc(dayLabel(day, l)) + (d === posDay ? ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : '') + '</span>' + (!x.done && x.read ? '<div class="tbar"><i style="width:' + pct(x.read, x.tot) + '%"></i></div>' : '') + '</button>' + dayArt(pd, d) + '</div>'; }).join('');
+  h += pd.days.map((day, d) => { const x = dayStat(pd, st, d); const ds = S.plans[id] ? dayStatus(id, d) : (x.done ? 'done' : 'ahead'); return '<div class="pday ' + (x.done ? 'done' : '') + ' st-' + ds + (d === pp.next ? ' next' : '') + '"><button class="chk' + (x.done ? (d === PLAN_JUST ? ' ckanim' : ' ckon') : '') + '" data-d="' + d + '">' + CHECK + '</button><button class="pdl" data-go="' + d + L('"><b>Ziua ', '"><b>Day ') + (d + 1) + '</b><span>' + esc(dayLabel(day, l)) + (d === posDay ? ' <span class="pos-v">(' + esc(posLbl) + ')</span>' : '') + '</span>' + (!x.done && x.read ? '<div class="tbar"><i style="width:' + pct(x.read, x.tot) + '%"></i></div>' : '') + '</button>' + dayArt(pd, d) + '</div>'; }).join('');
   h += L('<button class="btn ghost" id="restart" style="margin-top:16px">Reia planul de la zero</button>', '<button class="btn ghost" id="restart" style="margin-top:16px">Restart the plan</button>');
   openSheet(pd.P.t, h, body => {
     const goDay = d => { closeSheet(); closePlans(); if (S.plan !== id) { S.plan = id; persist(); } setMode(T('plan'), d === posDay && pos != null ? pos : pd.dayStart[d]); };
@@ -2457,7 +2509,7 @@ function openPlanDetail(id) {
     body.querySelector('#cont').onclick = () => { closeSheet(); closePlans(); S.plan = id; persist(); setMode(T('plan')); };
     body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goDay(+b.dataset.go));
     body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
-      const d = +b.dataset.d; if (st.done[d]) delete st.done[d]; else { st.done[d] = 1; hap(1); confetti(); }
+      const d = +b.dataset.d; if (st.done[d]) delete st.done[d]; else { st.done[d] = 1; hap(1); confetti(); PLAN_JUST = d; setTimeout(() => { PLAN_JUST = -1; }, 50); }
       persist(); updateStats(); const y = body.scrollTop; sheetStack.pop(); openPlanDetail(id); $('#sheetBody').scrollTop = y; if (!$('#drawer').classList.contains('hidden')) openPlans();
     });
     body.querySelector('#restart').onclick = () => { if (!confirmTwice('rp' + id)) return; S.plans[id] = { start: today(), done: {}, pos: 0 }; delete PBITS[id]; persist(); updateStats(); sheetStack.pop(); openPlanDetail(id); };
@@ -2989,7 +3041,7 @@ function openSettings() {
     const tb = body.querySelector('#toBlock'); tb && (tb.onclick = () => openBlock());
     body.querySelector('#toVoice').onclick = () => openVoicePicker();
     body.querySelector('#toPriv').onclick = () => openPrivacy(); body.querySelector('#toSync').onclick = () => openSyncSetup();
-    body.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { S.mode = b.dataset.md; persist(); applyTheme(); haptic(); body.querySelectorAll('[data-md]').forEach(x => x.classList.toggle('on', x === b)); });
+    body.querySelectorAll('[data-md]').forEach(b => b.onclick = ev => { S.mode = b.dataset.md; persist(); themeWipe(ev, applyTheme); haptic(); body.querySelectorAll('[data-md]').forEach(x => x.classList.toggle('on', x === b)); });
     body.querySelector('#uien').onclick = e => { if (UI_SW) { setUiLang('ro'); return; } S.uiLang = UI_EN ? 'ro' : 'en'; e.target.classList.toggle('on', S.uiLang === 'en'); try { saveState(); } catch (x) {} try { A && A.setUiLang && A.setUiLang(S.uiLang); } catch (x) {} toast(S.uiLang === 'en' ? 'Switching to English…' : 'Se trece pe română…'); setTimeout(() => location.reload(), 350); };
     body.querySelector('#hap').onclick = e => { S.haptics = !S.haptics; e.target.classList.toggle('on', S.haptics); persist(); };
     body.querySelector('#reset').onclick = () => { if (!confirmTwice('reset')) return; S.days = {}; S.total = 0; S.todaySeen = []; todaySet = new Set(); persist(); updateStats(); toast(L('Statistici resetate', 'Stats reset')); };
@@ -3142,7 +3194,7 @@ function stSetPane(p, temp) {
 function stBindTop() {
   $('#stExit').onclick = () => { hap(0); closeStudy(); };
   $('#stFeed').onclick = () => { hap(0); closeStudy(); };
-  $('#stTheme').onclick = () => { S.mode = isDay() ? 'night' : 'day'; persist(); applyTheme(); hap(0); $('#stTheme').innerHTML = isDay() ? I.moon : I.sun; };
+  $('#stTheme').onclick = ev => { S.mode = isDay() ? 'night' : 'day'; persist(); themeWipe(ev, applyTheme); hap(0); $('#stTheme').innerHTML = isDay() ? I.moon : I.sun; };
   $('#stAddBib').onclick = () => stAddFloat();
   $('#stList').onclick = stOpenList;
   $('#stNew').onclick = () => stNewSheet();
