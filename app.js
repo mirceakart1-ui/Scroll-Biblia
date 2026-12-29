@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.62';
+const APP_VER = '9.63';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -3899,6 +3899,7 @@ function loadLeaflet(cb) {
   document.head.appendChild(sc);
 }
 const AT = { cat: 'all', sel: null, map: null };
+const atR = n => 2.6 + Math.min(4, Math.log2(n + 1) * .7);
 const AT_CAT = { all: ['Toate', 'All'], o: ['Orașe', 'Towns'], t: ['Ținuturi', 'Regions'], a: ['Ape', 'Waters'], m: ['Munți', 'Mountains'], x: ['Altele', 'Other'] };
 const AT_COL = { o: '#ffd166', t: '#c9a7ff', a: '#6ec6ff', m: '#c8a27a', x: '#9fd8a8' };
 function atCat(t) { t = t || ''; const f = t.split(',')[0];
@@ -3922,7 +3923,11 @@ function atBaseLayers(LF, map) {
     LF.layerGroup((window.GTERR || []).map(([c, n, d]) => LF.polygon(atRings(d), { renderer: rend, stroke: false, fillColor: { d: '#d9b26f', m: '#8d7a62', p: '#a89a72', f: '#7fae6a' }[c] || '#888', fillOpacity: day ? .35 : .22, interactive: false }))),
     LF.polygon(atRings(GEOBASE.lake), { renderer: rend, color: day ? '#9fbcd4' : '#3a5570', weight: .8, fillColor: day ? '#cfe0ee' : '#1d2b3a', fillOpacity: 1, interactive: false }),
     LF.polyline(atRings(GEOBASE.riv), { renderer: rend, color: day ? '#7fa6c8' : '#3f6a90', weight: 1.4, interactive: false })]);
+  /* NASA Blue Marble Next Generation (iunie 2004, relief și batimetrie), proiectată Web Mercator, inclusă offline */
+  const sat = (z0, z1, b) => LF.tileLayer('sat/{z}/{x}/{y}.jpg', { minZoom: z0, maxNativeZoom: z1, maxZoom: 15, bounds: b, keepBuffer: 4, attribution: 'Imagine: NASA Earth Observatory, Blue Marble Next Generation (R. Stöckli)' });
+  const realist = LF.layerGroup([sat(4, 6, [[13, 2], [49, 66]]), sat(7, 7, [[20, 20], [43, 54]]), sat(8, 8, [[28, 30], [36, 40]])]);
   return {
+    realist,
     teren: LF.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 15, attribution: 'Hartă: © OpenStreetMap, SRTM · stil © OpenTopoMap (CC BY-SA)' }),
     satelit: LF.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 17, attribution: 'Imagini: Esri, Maxar, Earthstar Geographics' }),
     simplu: simple };
@@ -3942,26 +3947,30 @@ function openAtlas(focus) {
     el.innerHTML = '<div class="cr-top"><button class="cr-ib" id="atX" aria-label="' + L('Înapoi', 'Back') + '">‹</button><b>' + L('Hartă biblică', 'Bible map') + '</b>' +
       '<div class="cr-q"><input id="atQ" type="search" placeholder="' + esc(L('Caută un loc…', 'Search a place…')) + '" autocomplete="off" enterkeyhint="search"><div class="cr-res hidden" id="atRes"></div></div></div>' +
       '<div class="at-bar"><div class="at-cats">' + Object.keys(AT_CAT).map(k => '<button data-ac="' + k + '"' + (k === AT.cat ? ' class="on"' : '') + '>' + (k !== 'all' ? '<i style="background:' + AT_COL[k] + '"></i>' : '') + L(AT_CAT[k][0], AT_CAT[k][1]) + '</button>').join('') + '</div>' +
-      '<div class="at-base">' + [['teren', '⛰ ' + L('Relief', 'Relief')], ['satelit', '🛰 ' + L('Satelit', 'Satellite')], ['simplu', '🗺 ' + L('Simplă (offline)', 'Simple (offline)')]].map(([k, t]) => '<button data-ab="' + k + '">' + t + '</button>').join('') + '</div></div>' +
+      '<div class="at-base">' + [['realist', '🌍 ' + L('Realistă', 'Realistic')], ['teren', '⛰ ' + L('Relief', 'Relief')], ['satelit', '🛰 ' + L('Satelit', 'Satellite')], ['simplu', '🗺 ' + L('Simplă (offline)', 'Simple (offline)')]].map(([k, t]) => '<button data-ab="' + k + '">' + t + '</button>').join('') + '</div></div>' +
       '<div class="at-map" id="atMap"></div><div class="at-pan" id="atPan"></div>';
     document.body.appendChild(el); el.querySelector('#atX').onclick = atClose;
     const map = AT.map = LF.map(el.querySelector('#atMap'), { zoomControl: true, attributionControl: true, preferCanvas: true, worldCopyJump: false, minZoom: 4, maxZoom: 15, maxBoundsViscosity: .8 }).setView([31.8, 35.3], 6);
     map.attributionControl.setPrefix(false); map.setMaxBounds([[13, 2], [49, 66]]);
-    const bases = atBaseLayers(LF, map); let base = S.atBase || (navigator.onLine === false ? 'simplu' : 'teren');
-    const setBase = k => { Object.values(bases).forEach(l => map.hasLayer(l) && map.removeLayer(l)); bases[k].addTo(map); base = k; S.atBase = k; persist();
+    const bases = atBaseLayers(LF, map); let base = S.atBase2 || 'realist';
+    const setBase = k => { Object.values(bases).forEach(l => map.hasLayer(l) && map.removeLayer(l)); bases[k].addTo(map); base = k; S.atBase2 = k; persist();
       el.classList.toggle('at-simple', k === 'simplu'); el.querySelectorAll('[data-ab]').forEach(b => b.classList.toggle('on', b.dataset.ab === k)); };
     setBase(base);
-    let errs = 0; [bases.teren, bases.satelit].forEach(t => t.on('tileerror', () => { if (++errs === 6 && base !== 'simplu') { toast(L('Fără internet: am trecut pe harta simplă', 'No internet: switched to the simple map')); setBase('simplu'); } }));
+    let errs = 0; [bases.teren, bases.satelit].forEach(t => t.on('tileerror', () => { if (++errs === 6 && (base === 'teren' || base === 'satelit')) { toast(L('Fără internet: am trecut pe harta realistă offline', 'No internet: switched to the offline realistic map')); setBase('realist'); } }));
     /* markers */
     const rend = LF.canvas({ padding: .3 }), mk = {}, grp = LF.layerGroup().addTo(map), all = GEO.map((p, i) => i).sort((a, b) => atVs(b).length - atVs(a).length);
     all.forEach(i => { const p = GEO[i], n = atVs(i).length, c = atCat(p[4]);
-      mk[i] = LF.circleMarker([p[3], p[2]], { renderer: rend, radius: 3 + Math.min(5, Math.log2(n + 1) * .9), color: '#1a1720', weight: 1, fillColor: AT_COL[c], fillOpacity: .95 }).on('click', () => sel(i)); });
+      mk[i] = LF.circleMarker([p[3], p[2]], { renderer: rend, radius: atR(n), color: 'rgba(255,255,255,.85)', weight: 1, fillColor: AT_COL[c], fillOpacity: .9 }).on('click', () => sel(i)); });
     const shown = () => all.filter(i => AT.cat === 'all' || atCat(GEO[i][4]) === AT.cat);
-    const fill = () => { grp.clearLayers(); shown().slice().reverse().forEach(i => grp.addLayer(mk[i])); if (AT.sel != null) mk[AT.sel].bringToFront(); labels(); };
+    /* fewer points from far away, all of them up close */
+    const minV = () => { const z = map.getZoom(); return z <= 4 ? 25 : z === 5 ? 10 : z === 6 ? 4 : z === 7 ? 2 : 0; };
+    let lastMin = -1;
+    const fill = () => { lastMin = minV(); grp.clearLayers(); shown().filter(i => atVs(i).length >= lastMin || i === AT.sel).reverse().forEach(i => grp.addLayer(mk[i])); if (AT.sel != null && grp.hasLayer(mk[AT.sel])) mk[AT.sel].bringToFront(); labels(); };
+    map.on('zoomend', () => { if (minV() !== lastMin) fill(); });
     /* labels: more names appear as you zoom in, the most-mentioned first, without overlapping */
     const lab = LF.layerGroup().addTo(map);
     const labels = () => { lab.clearLayers(); const z = map.getZoom(), b = map.getBounds().pad(.05), lim = z <= 4 ? 10 : z === 5 ? 22 : z === 6 ? 45 : z === 7 ? 90 : z === 8 ? 170 : 400, boxes = [];
-      for (const i of shown()) { if (boxes.length >= lim) break; const p = GEO[i]; if (!b.contains([p[3], p[2]])) continue;
+      const mv = minV(); for (const i of shown()) { if (boxes.length >= lim) break; const p = GEO[i]; if ((atVs(i).length < mv && i !== AT.sel) || !b.contains([p[3], p[2]])) continue;
         const pt = map.latLngToContainerPoint([p[3], p[2]]), nm = atName(i), w = nm.length * 6.6 + 8, bx = [pt.x + 7, pt.y - 8, pt.x + 7 + w, pt.y + 8];
         if (boxes.some(o => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1])) continue; boxes.push(bx);
         lab.addLayer(LF.marker([p[3], p[2]], { interactive: false, keyboard: false, icon: LF.divIcon({ className: 'at-lb' + (i === AT.sel ? ' on' : ''), html: esc(nm), iconSize: null, iconAnchor: [-7, 8] }) })); } };
@@ -3977,7 +3986,7 @@ function openAtlas(focus) {
     const idle = () => { pan.innerHTML = '<div class="at-hint">' + L('Atinge un punct de pe hartă sau caută un loc. Apropie harta ca să apară mai multe nume.', 'Tap a point on the map or search a place. Zoom in to see more names.') + '</div>'; };
     let tab = 'v';
     const sel = (i, fly) => {
-      if (AT.sel != null && mk[AT.sel]) mk[AT.sel].setStyle({ fillColor: AT_COL[atCat(GEO[AT.sel][4])], radius: 3 + Math.min(5, Math.log2(atVs(AT.sel).length + 1) * .9), weight: 1 });
+      if (AT.sel != null && mk[AT.sel]) mk[AT.sel].setStyle({ fillColor: AT_COL[atCat(GEO[AT.sel][4])], radius: atR(atVs(AT.sel).length), weight: 1 });
       AT.sel = i; const p = GEO[i]; mk[i].setStyle({ fillColor: '#ff8a5b', radius: 9, weight: 2 }); mk[i].bringToFront(); rl.clearLayers();
       if (fly) map.flyTo([p[3], p[2]], Math.max(map.getZoom(), 9), { duration: .8 }); else labels();
       const vs = atVs(i), ppl = atPeople(i), rts = atRoutes(i), [cf, cc] = gConf(p[5]);
@@ -3987,7 +3996,7 @@ function openAtlas(focus) {
       const draw = () => { pan.innerHTML = '<div class="at-h"><b>' + esc(atName(i)) + '</b>' + (p[0] !== p[1] ? '<small> · ' + esc(UI_EN ? p[0] : p[1]) + '</small>' : '') + '<span class="gm-cf ' + cc + '">' + cf + '</span><button class="at-x" aria-label="×">×</button></div>' +
         '<div class="gm-md">' + esc(p[4]) + (p[6] && p[6] !== p[1] && !/^another name/.test(p[6]) ? ' · ' + L('azi: ', 'today: ') + esc(p[6]) : '') + (p[7] ? ' · ' + L('există și alte identificări', 'other identifications exist') : '') + (p[9] ? ' · <a href="https://www.openbible.info/geo/ancient/' + p[9] + '" data-url>OpenBible ↗</a>' : '') + '</div>' +
         '<div class="at-tabs"><button data-at="v"' + (tab === 'v' ? ' class="on"' : '') + '>📖 ' + L('Versete', 'Verses') + ' · ' + vs.length + '</button><button data-at="p"' + (tab === 'p' ? ' class="on"' : '') + '>👥 ' + L('Oameni', 'People') + ' · ' + ppl.length + '</button><button data-at="r"' + (tab === 'r' ? ' class="on"' : '') + '>🧭 ' + L('Călătorii', 'Journeys') + ' · ' + rts.length + '</button></div><div class="at-body">' + body() + '</div>';
-        bindUrls(pan); pan.querySelector('.at-x').onclick = () => { mk[i].setStyle({ fillColor: AT_COL[atCat(p[4])], radius: 3 + Math.min(5, Math.log2(vs.length + 1) * .9), weight: 1 }); AT.sel = null; rl.clearLayers(); labels(); idle(); };
+        bindUrls(pan); pan.querySelector('.at-x').onclick = () => { mk[i].setStyle({ fillColor: AT_COL[atCat(p[4])], radius: atR(vs.length), weight: 1 }); AT.sel = null; rl.clearLayers(); labels(); idle(); };
         pan.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { tab = b.dataset.at; draw(); }); };
       draw();
     };
