@@ -1484,3 +1484,32 @@ html.day .ft-q{background:#fff8ea;border-color:#c9b78f;color:#3d2e12}
 .ft-ax{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;will-change:transform}
 .ft-ax svg{display:block;max-width:none!important}
 .ft-ax text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;stroke:none!important}
+
+/* Hartă biblică (pagină) */
+#atlas{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:#0f0e14;color:#ecebf2;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);animation:stin .3s var(--spring)}
+html.day #atlas{background:#f6f3ec;color:#1f1d26}
+.at-bar{display:flex;flex-direction:column;gap:6px;padding:0 10px 8px}
+.at-cats,.at-base{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.at-cats button,.at-base button{flex:none;padding:6px 11px;border-radius:999px;border:.5px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;font-size:12.5px;opacity:.8;display:flex;align-items:center;gap:5px}
+.at-cats button.on,.at-base button.on{background:rgba(255,209,102,.18);border-color:rgba(255,209,102,.6);opacity:1}
+.at-cats i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.at-map{flex:1 1 auto;min-height:200px;background:#1d2b3a}
+html.day .at-map{background:#cfe0ee}
+.at-pan{flex:none;max-height:42vh;overflow-y:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:.5px solid rgba(127,127,127,.25)}
+.at-hint{font-size:13px;opacity:.7;padding:4px 2px}
+.at-h{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.at-h b{font-size:17px}.at-h small{opacity:.6}
+.at-x{margin-left:auto;background:none;border:0;color:inherit;font-size:22px;line-height:1;opacity:.6;padding:0 4px}
+.at-tabs{display:flex;gap:6px;margin:8px 0}
+.at-tabs button{flex:1;padding:7px 4px;border-radius:10px;border:.5px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;font-size:12.5px}
+.at-tabs button.on{background:rgba(255,209,102,.18);border-color:rgba(255,209,102,.6)}
+.at-pp{display:flex;flex-wrap:wrap;gap:6px}.at-pp small{opacity:.55}
+.at-rt{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;border-radius:10px;border:.5px solid;border-left-width:4px;background:rgba(127,127,127,.06);color:inherit;font:inherit}
+.at-rt b{display:flex;align-items:center;gap:6px;font-size:14px}.at-rt i{width:10px;height:10px;border-radius:50%}.at-rt small{display:block;opacity:.65;font-size:12px;margin-top:3px}
+.at-lb{background:none!important;border:0!important;white-space:nowrap;font:600 11.5px system-ui,-apple-system,"Segoe UI",sans-serif;color:#f4efe1;text-shadow:0 0 3px #14120f,0 0 3px #14120f,0 0 2px #14120f;pointer-events:none}
+.at-lb.on{color:#ffb38a;font-size:13px}
+html.day .at-lb{color:#2a241a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+#atlas .leaflet-container{font:inherit;background:inherit}
+#atlas .leaflet-control-attribution{font-size:9.5px;background:rgba(255,255,255,.7);color:#333}
+#atlas .leaflet-bar a{background:#2a2733;color:#ecebf2;border-color:#3a3644}
+html.day #atlas .leaflet-bar a{background:#fff;color:#222}
+#atlas svg{max-width:none!important}

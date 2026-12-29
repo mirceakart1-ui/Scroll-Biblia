@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.61';
+const APP_VER = '9.62';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -34,6 +34,7 @@ const I = {
   alert: '<svg viewBox="0 0 24 24"><path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>',
   shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>',
   tree: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.3"/><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="18.5" r="2.3"/><path d="M12 7.3v4.2M6 16.2v-2.7h12v2.7"/></svg>',
+  map: '<svg viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>',
   chron: '<svg viewBox="0 0 24 24"><path d="M3 12h18M3 9.5v5M21 9.5v5"/><rect x="5.5" y="3.5" width="6" height="4" rx="1"/><rect x="12.5" y="16.5" width="6" height="4" rx="1"/><path d="M8.5 7.5V12M15.5 12v4.5"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 14.5l2.2 2.2 4.6-4.6"/></svg>',
   chart: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
@@ -1302,6 +1303,8 @@ window.onAndroidBack = function () {
   { const o = $('#ctxOv'); if (o) { o.remove(); return true; } }
   if (sheetOpen() && $('#gcPage')) { closeSheet(); return true; }
   if ($('#gcPage')) { gcClose(); return true; }
+  if (sheetOpen() && $('#atlas')) { closeSheet(); return true; }
+  if ($('#atlas')) { atClose(); return true; }
   if ($('#chron')) { crClose(); return true; }
   { const z = $('#sleepScr'); if (z && z.offsetParent !== null && getComputedStyle(z).display !== 'none' && !z.classList.contains('hidden')) { z.click(); return true; } }
   if (STUDY.open && $('#sheet').classList.contains('hidden')) { if (stClosePv()) return true; { const fb = $('#stFindBox'); if (fb && !fb.classList.contains('hidden')) { stToggleFind(false); return true; } } if (stGoBack()) return true; const pp = $('#stPop'); if (pp && !pp.classList.contains('hidden')) { pp.classList.add('hidden'); return true; } closeStudy(); return true; } if (GT && !GT.done && !GT.hidden && $('#sheet').classList.contains('hidden')) { GT.hidden = true; renderGate(); return true; } if (!$('#sheet').classList.contains('hidden')) { sheetBack(); return true; } if (!$('#drawer').classList.contains('hidden')) { closePlans(); return true; } if (mode !== 'read') { setMode('read'); return true; } const now = Date.now(); if (now - backAt < 2200) return false; backAt = now; toast(L('Mai apasă o dată ca să ieși', 'Press back again to exit')); return true; };
@@ -2855,6 +2858,7 @@ function openMenu() {
   const h = '<div class="menu-stats"><div class="stat"><b>' + streak() + L('</b><span>zile la rând</span></div><div class="stat"><b>', '</b><span>day streak</span></div><div class="stat"><b>') + (S.days[today()] || 0) + L('</b><span>versete azi</span></div><div class="stat"><b>', '</b><span>verses today</span></div><div class="stat"><b>') + (S.total || 0) + L('</b><span>versete total</span></div></div>', '</b><span>verses total</span></div></div>') +
     '<button class="mitem" data-m="study">' + I.pen + L('Mod studiu · notițe', 'Study mode · notes') + '<small>' + ((S.notes || []).length || '') + '</small></button>' +
     '<button class="mitem" data-m="chron">' + I.chron + L('Cronologie biblică', 'Biblical chronology') + '<small>' + L('de la Geneza la Apocalipsa', 'Genesis to Revelation') + '</small></button>' +
+    '<button class="mitem" data-m="map">' + I.map + L('Hartă biblică', 'Bible map') + '<small>' + L('locuri, oameni, călătorii', 'places, people, journeys') + '</small></button>' +
     '<button class="mitem" data-m="saved">' + I.save + L('Salvate și apreciate', 'Saved and liked') + '<small>' + Object.keys(S.saved).length + ' · ♥ ' + Object.keys(S.liked).length + '</small></button>' +
     '<button class="mitem" data-m="lib">' + I.book + L('Citire și studiu', 'Reading & study') + '<small>' + L('planuri, dicționar, teme ›', 'plans, dictionary, topics ›') + '</small></button>' +
     '<button class="mitem" data-m="stats">' + I.chart + L('Statistici și progres</button>', 'Stats & progress</button>') +
@@ -2868,6 +2872,7 @@ function openMenu() {
     if (m === 'guide') { openTourMenu(); return; }
     if (m === 'study') { closeSheet(); openStudy(); return; }
     if (m === 'chron') { closeSheet(); openChron(); return; }
+    if (m === 'map') { closeSheet(); openAtlas(); return; }
     if (m === 'tree') { openTree(); return; }
     if (m === 'lib') { openLibMenu(); return; }
     if (m === 'saved') { openSaved(); return; }
@@ -3882,6 +3887,128 @@ function openMap(list, title, chap) {
       const it = e.target.closest('.gm-it'); if (it && !e.target.closest('a')) { hl(it.dataset.gi); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     });
   });
+}
+/* ===== Hartă biblică — pagină întreagă (Leaflet; relief/satelit online, hartă simplă offline) ===== */
+let lfCbs = null;
+function loadLeaflet(cb) {
+  if (window.LEAFLET) { cb(); return; } if (lfCbs) { lfCbs.push(cb); return; } lfCbs = [cb];
+  const ln = document.createElement('link'); ln.rel = 'stylesheet'; ln.href = 'leaflet.css'; document.head.appendChild(ln);
+  const sc = document.createElement('script'); sc.src = 'leaflet.js';
+  sc.onload = () => { window.LEAFLET = window.L.noConflict ? window.L.noConflict() : window.L; const c = lfCbs; lfCbs = null; c.forEach(f => f()); };
+  sc.onerror = () => { lfCbs = null; toast(L('Harta nu s-a putut încărca', 'The map could not load')); };
+  document.head.appendChild(sc);
+}
+const AT = { cat: 'all', sel: null, map: null };
+const AT_CAT = { all: ['Toate', 'All'], o: ['Orașe', 'Towns'], t: ['Ținuturi', 'Regions'], a: ['Ape', 'Waters'], m: ['Munți', 'Mountains'], x: ['Altele', 'Other'] };
+const AT_COL = { o: '#ffd166', t: '#c9a7ff', a: '#6ec6ff', m: '#c8a27a', x: '#9fd8a8' };
+function atCat(t) { t = t || ''; const f = t.split(',')[0];
+  if (/^(ținut|neam)/.test(f)) return 't'; if (/^(râu|apă|iaz|izvor|fântână|canal|vad)/.test(f)) return 'a';
+  if (/^(munte|deal|lanț|mountain|stâncă|cliff|promontory)/.test(f)) return 'm'; if (/așezare|fortăreață|district/.test(t)) return 'o'; return 'x'; }
+function atName(i) { const p = GEO[i]; return pShort(UI_EN ? p[1] : p[0]); }
+function atVs(i) { if (!AT.vs) AT.vs = {}; if (AT.vs[i]) return AT.vs[i]; const r = []; let prev = 0; (GEO[i][8] || '').split(',').forEach(x => { if (!x) return; prev += parseInt(x, 36); r.push(prev); }); return AT.vs[i] = r; }
+function atClose() { const p = document.getElementById('atlas'); if (!p) return; if (AT.map) { AT.map.remove(); AT.map = null; } p.remove(); }
+const atLL = (x, y) => [46 - y / 100, x / (100 * GEOBASE.k) + 8];
+function atRings(d) { const rings = [], t = d.match(/[Mlz]|-?\d+(?:\.\d+)?/g) || []; let cur = null, x = 0, y = 0;
+  for (let i = 0; i < t.length;) { const c = t[i];
+    if (c === 'M') { x = +t[i + 1]; y = +t[i + 2]; i += 3; cur = [atLL(x, y)]; rings.push(cur); }
+    else if (c === 'l') { i++; while (i < t.length && !/[Mlz]/.test(t[i])) { x += +t[i]; y += +t[i + 1]; i += 2; cur.push(atLL(x, y)); } }
+    else i++; }
+  return rings; }
+function atBaseLayers(LF, map) {
+  map.createPane('atBase').style.zIndex = 250;
+  const day = document.documentElement.classList.contains('day'), rend = LF.canvas({ padding: .3, pane: 'atBase' });
+  const simple = LF.layerGroup([
+    LF.polygon(atRings(GEOBASE.land), { renderer: rend, stroke: true, color: day ? '#c9bfa5' : '#4a4639', weight: .8, fillColor: day ? '#f1ebdc' : '#2c2a24', fillOpacity: 1, interactive: false }),
+    LF.layerGroup((window.GTERR || []).map(([c, n, d]) => LF.polygon(atRings(d), { renderer: rend, stroke: false, fillColor: { d: '#d9b26f', m: '#8d7a62', p: '#a89a72', f: '#7fae6a' }[c] || '#888', fillOpacity: day ? .35 : .22, interactive: false }))),
+    LF.polygon(atRings(GEOBASE.lake), { renderer: rend, color: day ? '#9fbcd4' : '#3a5570', weight: .8, fillColor: day ? '#cfe0ee' : '#1d2b3a', fillOpacity: 1, interactive: false }),
+    LF.polyline(atRings(GEOBASE.riv), { renderer: rend, color: day ? '#7fa6c8' : '#3f6a90', weight: 1.4, interactive: false })]);
+  return {
+    teren: LF.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 15, attribution: 'Hartă: © OpenStreetMap, SRTM · stil © OpenTopoMap (CC BY-SA)' }),
+    satelit: LF.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 17, attribution: 'Imagini: Esri, Maxar, Earthstar Geographics' }),
+    simplu: simple };
+}
+function atPeople(i) {
+  const name = pShort(GEO[i][0]), cnt = {}, x = pIdx() || {};
+  atVs(i).forEach(code => (x[code] || []).forEach(p => cnt[p] = (cnt[p] || 0) + 1));
+  PEOPLE.forEach((p, k) => { if (p.pl && p.pl.some(n => pShort(n) === name)) cnt[k] = (cnt[k] || 0) + 3; });
+  return Object.keys(cnt).map(Number).filter(k => cnt[k] >= 2 || Object.keys(cnt).length < 25).sort((a, b) => cnt[b] - cnt[a] || PEOPLE[b].c - PEOPLE[a].c).slice(0, 40).map(k => [k, cnt[k]]);
+}
+function atRoutes(i) { const p = GEO[i], nm = pShort(p[0]);
+  return (window.GROUTES || []).filter(R => R[6].some(s2 => pShort(s2[0]) === nm || Math.hypot(s2[1] - p[2], (s2[2] - p[3])) < .12)); }
+function openAtlas(focus) {
+  loadGeo(() => loadLeaflet(() => loadPeople(() => {
+    atClose(); gcClose(); crClose(); const LF = window.LEAFLET;
+    const el = document.createElement('div'); el.id = 'atlas';
+    el.innerHTML = '<div class="cr-top"><button class="cr-ib" id="atX" aria-label="' + L('Înapoi', 'Back') + '">‹</button><b>' + L('Hartă biblică', 'Bible map') + '</b>' +
+      '<div class="cr-q"><input id="atQ" type="search" placeholder="' + esc(L('Caută un loc…', 'Search a place…')) + '" autocomplete="off" enterkeyhint="search"><div class="cr-res hidden" id="atRes"></div></div></div>' +
+      '<div class="at-bar"><div class="at-cats">' + Object.keys(AT_CAT).map(k => '<button data-ac="' + k + '"' + (k === AT.cat ? ' class="on"' : '') + '>' + (k !== 'all' ? '<i style="background:' + AT_COL[k] + '"></i>' : '') + L(AT_CAT[k][0], AT_CAT[k][1]) + '</button>').join('') + '</div>' +
+      '<div class="at-base">' + [['teren', '⛰ ' + L('Relief', 'Relief')], ['satelit', '🛰 ' + L('Satelit', 'Satellite')], ['simplu', '🗺 ' + L('Simplă (offline)', 'Simple (offline)')]].map(([k, t]) => '<button data-ab="' + k + '">' + t + '</button>').join('') + '</div></div>' +
+      '<div class="at-map" id="atMap"></div><div class="at-pan" id="atPan"></div>';
+    document.body.appendChild(el); el.querySelector('#atX').onclick = atClose;
+    const map = AT.map = LF.map(el.querySelector('#atMap'), { zoomControl: true, attributionControl: true, preferCanvas: true, worldCopyJump: false, minZoom: 4, maxZoom: 15, maxBoundsViscosity: .8 }).setView([31.8, 35.3], 6);
+    map.attributionControl.setPrefix(false); map.setMaxBounds([[13, 2], [49, 66]]);
+    const bases = atBaseLayers(LF, map); let base = S.atBase || (navigator.onLine === false ? 'simplu' : 'teren');
+    const setBase = k => { Object.values(bases).forEach(l => map.hasLayer(l) && map.removeLayer(l)); bases[k].addTo(map); base = k; S.atBase = k; persist();
+      el.classList.toggle('at-simple', k === 'simplu'); el.querySelectorAll('[data-ab]').forEach(b => b.classList.toggle('on', b.dataset.ab === k)); };
+    setBase(base);
+    let errs = 0; [bases.teren, bases.satelit].forEach(t => t.on('tileerror', () => { if (++errs === 6 && base !== 'simplu') { toast(L('Fără internet: am trecut pe harta simplă', 'No internet: switched to the simple map')); setBase('simplu'); } }));
+    /* markers */
+    const rend = LF.canvas({ padding: .3 }), mk = {}, grp = LF.layerGroup().addTo(map), all = GEO.map((p, i) => i).sort((a, b) => atVs(b).length - atVs(a).length);
+    all.forEach(i => { const p = GEO[i], n = atVs(i).length, c = atCat(p[4]);
+      mk[i] = LF.circleMarker([p[3], p[2]], { renderer: rend, radius: 3 + Math.min(5, Math.log2(n + 1) * .9), color: '#1a1720', weight: 1, fillColor: AT_COL[c], fillOpacity: .95 }).on('click', () => sel(i)); });
+    const shown = () => all.filter(i => AT.cat === 'all' || atCat(GEO[i][4]) === AT.cat);
+    const fill = () => { grp.clearLayers(); shown().slice().reverse().forEach(i => grp.addLayer(mk[i])); if (AT.sel != null) mk[AT.sel].bringToFront(); labels(); };
+    /* labels: more names appear as you zoom in, the most-mentioned first, without overlapping */
+    const lab = LF.layerGroup().addTo(map);
+    const labels = () => { lab.clearLayers(); const z = map.getZoom(), b = map.getBounds().pad(.05), lim = z <= 4 ? 10 : z === 5 ? 22 : z === 6 ? 45 : z === 7 ? 90 : z === 8 ? 170 : 400, boxes = [];
+      for (const i of shown()) { if (boxes.length >= lim) break; const p = GEO[i]; if (!b.contains([p[3], p[2]])) continue;
+        const pt = map.latLngToContainerPoint([p[3], p[2]]), nm = atName(i), w = nm.length * 6.6 + 8, bx = [pt.x + 7, pt.y - 8, pt.x + 7 + w, pt.y + 8];
+        if (boxes.some(o => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1])) continue; boxes.push(bx);
+        lab.addLayer(LF.marker([p[3], p[2]], { interactive: false, keyboard: false, icon: LF.divIcon({ className: 'at-lb' + (i === AT.sel ? ' on' : ''), html: esc(nm), iconSize: null, iconAnchor: [-7, 8] }) })); } };
+    map.on('zoomend moveend', labels);
+    /* routes drawn for the selected place */
+    const rl = LF.layerGroup().addTo(map);
+    const drawRoute = R => { rl.clearLayers(); const ll = R[6].map(s2 => [s2[2], s2[1]]);
+      rl.addLayer(LF.polyline(ll, { color: R[2], weight: 4, opacity: .9, dashArray: '8 6' }));
+      R[6].forEach(s2 => rl.addLayer(LF.circleMarker([s2[2], s2[1]], { radius: 4, color: '#1a1720', weight: 1, fillColor: R[2], fillOpacity: 1 }).bindTooltip(esc(pShort(s2[0])), { direction: 'top' })));
+      map.fitBounds(LF.latLngBounds(ll).pad(.2)); };
+    /* side panel: verses, people, journeys */
+    const pan = el.querySelector('#atPan'), l = stLang();
+    const idle = () => { pan.innerHTML = '<div class="at-hint">' + L('Atinge un punct de pe hartă sau caută un loc. Apropie harta ca să apară mai multe nume.', 'Tap a point on the map or search a place. Zoom in to see more names.') + '</div>'; };
+    let tab = 'v';
+    const sel = (i, fly) => {
+      if (AT.sel != null && mk[AT.sel]) mk[AT.sel].setStyle({ fillColor: AT_COL[atCat(GEO[AT.sel][4])], radius: 3 + Math.min(5, Math.log2(atVs(AT.sel).length + 1) * .9), weight: 1 });
+      AT.sel = i; const p = GEO[i]; mk[i].setStyle({ fillColor: '#ff8a5b', radius: 9, weight: 2 }); mk[i].bringToFront(); rl.clearLayers();
+      if (fly) map.flyTo([p[3], p[2]], Math.max(map.getZoom(), 9), { duration: .8 }); else labels();
+      const vs = atVs(i), ppl = atPeople(i), rts = atRoutes(i), [cf, cc] = gConf(p[5]);
+      const body = () => tab === 'v' ? '<div class="cs-vs at-vs">' + vs.slice(0, 80).map(n => pRefBtn(n, l)).join('') + (vs.length > 80 ? '<small> +' + (vs.length - 80) + '</small>' : '') + '</div>'
+        : tab === 'p' ? (ppl.length ? '<div class="at-pp">' + ppl.map(([k, n]) => '<button class="pp-chip" data-ap="' + k + '">' + esc(pShort(UI_EN ? (PEOPLE[k].e || PEOPLE[k].n) : PEOPLE[k].n)) + ' <small>' + n + '</small></button>').join('') + '</div><p class="cs-note">' + L('Persoane pomenite în aceleași versete cu locul (numărul = de câte ori) și cele legate de loc în baza de persoane.', 'People named in the same verses as the place (number = how often) and those linked to it in the people database.') + '</p>' : '<p class="cs-note">' + L('Nicio persoană legată de acest loc.', 'No people linked to this place.') + '</p>')
+        : (rts.length ? rts.map(R => '<button class="at-rt" data-ar="' + R[0] + '" style="border-color:' + R[2] + '"><b><i style="background:' + R[2] + '"></i>' + esc(R[1]) + '</b><small>' + esc(R[6].map(s2 => pShort(s2[0])).join(' → ')) + '</small></button>').join('') : '<p class="cs-note">' + L('Nicio călătorie din Biblie nu trece pe aici.', 'No biblical journey passes here.') + '</p>');
+      const draw = () => { pan.innerHTML = '<div class="at-h"><b>' + esc(atName(i)) + '</b>' + (p[0] !== p[1] ? '<small> · ' + esc(UI_EN ? p[0] : p[1]) + '</small>' : '') + '<span class="gm-cf ' + cc + '">' + cf + '</span><button class="at-x" aria-label="×">×</button></div>' +
+        '<div class="gm-md">' + esc(p[4]) + (p[6] && p[6] !== p[1] && !/^another name/.test(p[6]) ? ' · ' + L('azi: ', 'today: ') + esc(p[6]) : '') + (p[7] ? ' · ' + L('există și alte identificări', 'other identifications exist') : '') + (p[9] ? ' · <a href="https://www.openbible.info/geo/ancient/' + p[9] + '" data-url>OpenBible ↗</a>' : '') + '</div>' +
+        '<div class="at-tabs"><button data-at="v"' + (tab === 'v' ? ' class="on"' : '') + '>📖 ' + L('Versete', 'Verses') + ' · ' + vs.length + '</button><button data-at="p"' + (tab === 'p' ? ' class="on"' : '') + '>👥 ' + L('Oameni', 'People') + ' · ' + ppl.length + '</button><button data-at="r"' + (tab === 'r' ? ' class="on"' : '') + '>🧭 ' + L('Călătorii', 'Journeys') + ' · ' + rts.length + '</button></div><div class="at-body">' + body() + '</div>';
+        bindUrls(pan); pan.querySelector('.at-x').onclick = () => { mk[i].setStyle({ fillColor: AT_COL[atCat(p[4])], radius: 3 + Math.min(5, Math.log2(vs.length + 1) * .9), weight: 1 }); AT.sel = null; rl.clearLayers(); labels(); idle(); };
+        pan.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { tab = b.dataset.at; draw(); }); };
+      draw();
+    };
+    pan.addEventListener('click', e => {
+      const v = e.target.closest('.cs-v'); if (v) { e.stopPropagation(); document.documentElement.classList.add('sheet-over'); openChapter(+v.dataset.g); return; }
+      const pp = e.target.closest('[data-ap]'); if (pp) { openPerson(+pp.dataset.ap); return; }
+      const r = e.target.closest('[data-ar]'); if (r) { const R = GROUTES.find(x => x[0] === r.dataset.ar); if (R) drawRoute(R); }
+    });
+    el.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { AT.cat = b.dataset.ac; el.querySelectorAll('[data-ac]').forEach(x => x.classList.toggle('on', x === b)); fill(); });
+    el.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => setBase(b.dataset.ab));
+    /* search */
+    const q = el.querySelector('#atQ'), res = el.querySelector('#atRes'), nz = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    q.oninput = () => { const s = nz(q.value.trim()); if (s.length < 2) { res.classList.add('hidden'); return; }
+      const hits = all.filter(i => [GEO[i][0], GEO[i][1], GEO[i][6]].some(n => nz(n).indexOf(s) >= 0)).slice(0, 12);
+      res.innerHTML = hits.length ? hits.map(i => '<button data-aq="' + i + '"><b>' + esc(atName(i)) + '</b><small>' + esc(GEO[i][4]) + ' · ' + atVs(i).length + ' ' + L('versete', 'verses') + '</small></button>').join('') : '<div class="cr-rh">' + L('Nimic găsit', 'Nothing found') + '</div>';
+      res.classList.remove('hidden'); };
+    res.onclick = e => { const b = e.target.closest('[data-aq]'); if (!b) return; res.classList.add('hidden'); q.value = ''; q.blur(); sel(+b.dataset.aq, true); };
+    fill(); idle(); setTimeout(() => map.invalidateSize(), 60);
+    if (window.ResizeObserver) new ResizeObserver(() => AT.map === map && map.invalidateSize({ pan: false })).observe(el.querySelector('#atMap'));
+    if (focus != null && GEO[focus]) sel(focus, true);
+  })));
 }
 /* ===== Cronologie biblică (grafic cu zoom și căutare) ===== */
 let chronCbs = null;
