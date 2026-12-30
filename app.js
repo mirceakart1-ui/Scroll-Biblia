@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.64';
+const APP_VER = '9.65';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1924,6 +1924,8 @@ function openVerseMore(g) {
   const draw = (ps, pl, ci) => top + (ps && ps.length ? btn('p', '👤', L('Persoane', 'People'), ps.length + ' ' + L('în acest verset', 'in this verse')) : '') +
     (pl && pl.length ? btn('m', '📍', L('Locații', 'Places'), pl.length + ' ' + L('pe hartă', 'on the map')) : '') +
     btn('v', '🌐', L('Traduceri', 'Translations'), verAbbr(PRI) + ' · ' + verAbbr(SEC)) +
+    btn('cmp', '🔀', L('Compară traducerile', 'Compare translations'), L('toate traducerile, una sub alta', 'all translations, one under another')) +
+    btn('cmt', '💬', L('Comentarii', 'Commentaries'), 'Scofield · Meyer · Gaebelein') +
     (xs.length ? btn('x', '🔗', L('Trimiteri', 'Cross-references'), xs.length + ' ' + L('versete', 'verses')) : '') +
     (ci ? btn('c', I.chron, L('Cronologie', 'Timeline'), '') : '') +
     btn('o', '📜', L('Cuvinte originale', 'Original words'), L('ebraică / greacă', 'Hebrew / Greek'));
@@ -1936,6 +1938,8 @@ function openVerseMore(g) {
       else if (k === 'p') openSheet(L('Persoane', 'People') + ' · ' + label(g, l), ps.map(i => pMiniI(i)).join(''), b2 => b2.querySelectorAll('[data-p]').forEach(x => x.onclick = () => openPerson(+x.dataset.p)), sheetOpen());
       else if (k === 'm') { closeSheet(); openMap(pl, label(g, l), [r.b, r.c, pEncG(g)]); }
       else if (k === 'v') openVersions();
+      else if (k === 'cmp') openCompare(g, true);
+      else if (k === 'cmt') openComment(g, null, true);
       else if (k === 'x') openSheet(L('Trimiteri', 'Cross-references') + ' · ' + label(g, l), '<div class="chips vm-x">' + xs.map(x => '<button class="chip" data-x="' + x.g + '">' + esc(xlabel(x, main)) + '</button>').join('') + '</div>', b2 => b2.querySelectorAll('[data-x]').forEach(c => c.onclick = () => openVerse(+c.dataset.x, true)), sheetOpen());
       else if (k === 'c') openChronAtG(g);
       else if (k === 'o') openExplore(g, ci, ps, pl);
@@ -2858,10 +2862,11 @@ function openLibMenu() {
     '<button class="mitem" data-m="saved">' + I.save + L('Versete salvate și apreciate', 'Saved & liked verses') + '<small>' + nS + ' · ♥ ' + nL + '</small></button>' +
     '<button class="mitem" data-m="nave">' + I.tags + L('Biblia pe teme', 'Topical Bible') + '<small>Nave</small></button>' +
     '<button class="mitem" data-m="gnames">' + I.book + L('Numele lui Dumnezeu', 'Names of God') + '</button>' +
+    '<button class="mitem" data-m="harm">⇄ ' + L('Armonia Evangheliilor', 'Harmony of the Gospels') + '<small>Robertson</small></button>' +
     '<button class="mitem" data-m="votd">' + I.shuffle + L('Versetul zilei</button>', 'Verse of the day</button>') +
     '<button class="mitem" data-m="dict">' + I.book + L('Dicționar biblic', 'Bible dictionary') + '<small>Easton · Hitchcock</small></button>';
   openSheet(L('Citire și studiu', 'Reading & study'), h, body => body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const m = b.dataset.m;
-    if (m === 'plans') { closeSheet(); openPlans(); } else if (m === 'topics') openTopics(); else if (m === 'saved') openSaved('saved'); else if (m === 'nave') openNaveSearch(); else if (m === 'gnames') openGodNames(); else if (m === 'votd') { closeSheet(); showVotd(); } else if (m === 'dict') openDictSearch(); }), true);
+    if (m === 'plans') { closeSheet(); openPlans(); } else if (m === 'topics') openTopics(); else if (m === 'saved') openSaved('saved'); else if (m === 'nave') openNaveSearch(); else if (m === 'gnames') openGodNames(); else if (m === 'harm') openHarmony(); else if (m === 'votd') { closeSheet(); showVotd(); } else if (m === 'dict') openDictSearch(); }), true);
 }
 function openMenu() {
   const nS = Object.keys(S.saved).length, nL = Object.keys(S.liked).length;
@@ -4070,6 +4075,100 @@ function openAtlas(focus) {
     if (focus != null && GEO[focus]) sel(focus, true);
   })));
 }
+/* ===== e-Sword-style study tools: compare translations, verse lists, harmony of the Gospels, commentaries ===== */
+function openCompare(g, push) {
+  const r = ref(g), l = S.lang === 'en' ? 'en' : 'ro', ks = Object.keys(VVAR).filter(k => k !== 'swn');
+  let left = ks.length; const go = () => {
+    const row = (ab, name, t) => t ? '<div class="cmp-r"><div class="cmp-h"><b>' + esc(ab) + '</b><small>' + esc(name) + '</small><button class="cmp-c" data-cp="' + esc(ab) + '" aria-label="' + L('Copiază', 'Copy') + '">' + I.book + '</button></div><p>' + esc(t) + '</p></div>' : '';
+    const get = k => { const w = window[VVAR[k]]; return w && w[r.b] && w[r.b][r.c] && w[r.b][r.c][r.v]; };
+    const grp = lg => VERS[lg].map(([k, n, a]) => row(a, n, k === 'vdc' ? (BIB.ro[r.b][r.c][r.v]) : k === 'kjv' ? txt(g, 'en') : get(k))).join('');
+    const on = l === 'en' ? ['en', 'ro'] : ['ro', 'en'];
+    const links = ONV.ro.concat(ONV.en).map(o => '<button class="chip ghost" data-onv="' + o[0] + '">' + esc(o[1]) + ' ↗</button>').join('');
+    const h = on.map(lg => '<div class="sec">' + (lg === 'ro' ? L('Română', 'Romanian') : L('Engleză', 'English')) + '</div>' + grp(lg)).join('') +
+      '<div class="sec">' + L('Online (se deschid în browser)', 'Online (open in the browser)') + '</div><div class="chips">' + links + '</div>';
+    openSheet(L('Compară traducerile', 'Compare translations') + ' · ' + label(g, l), h, body => {
+      body.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { const p = b.closest('.cmp-r').querySelector('p').textContent; try { clipCopy(label(g, l) + ' (' + b.dataset.cp + ') — ' + p); toast(L('Copiat', 'Copied')); } catch (e) {} });
+      body.querySelectorAll('[data-onv]').forEach(b => b.onclick = () => { const u = onvUrl(b.dataset.onv, g); if (u) openUrl(u); });
+    }, push);
+  };
+  ks.forEach(k => loadVer(k, () => { if (--left === 0) go(); }));
+  if (!ks.length) go();
+}
+/* verse lists = the user's collections, opened in study mode */
+function stLists() {
+  const l = stLang(), all = [{ id: '_s', name: L('Toate salvate', 'All saved'), items: S.saved }].concat(S.cols);
+  const h = '<button class="btn" id="slNew">' + I.plus + ' ' + L('Listă nouă', 'New list') + '</button>' + all.map(c => { const n = Object.keys(c.items || {}).length; return '<button class="mitem" data-sl="' + c.id + '">📋 ' + esc(c.name) + '<small>' + n + ' ' + L('versete', 'verses') + ' ›</small></button>'; }).join('') +
+    '<p class="hint">' + L('Adaugi versete din modul studiu: atingi un verset → „📋 În listă”. Listele sunt aceleași cu colecțiile din „Salvate”.', 'Add verses in study mode: tap a verse → “📋 To list”. Lists are the same as the collections in “Saved”.') + '</p>';
+  openSheet(L('Liste de versete', 'Verse lists'), h, body => {
+    body.querySelector('#slNew').onclick = () => { const v = (prompt(L('Numele listei:', 'List name:')) || '').trim(); if (!v) return; S.cols.push({ id: 'c' + Date.now(), name: v, items: {} }); persist(); stLists(); };
+    body.querySelectorAll('[data-sl]').forEach(b => b.onclick = () => stList(b.dataset.sl));
+  });
+}
+function stList(id) {
+  const l = stLang(), c = id === '_s' ? { id, name: L('Toate salvate', 'All saved'), items: S.saved } : colById(id); if (!c) return;
+  const gs = Object.keys(c.items).map(Number).sort((a, b) => a - b);
+  const h = (gs.length ? '<button class="btn" id="slSheet">' + I.plus + ' ' + L('Pune toată lista în foaie', 'Put the whole list in the sheet') + '</button>' : '') +
+    (gs.length ? gs.map(g => '<div class="sl-r" data-g="' + g + '"><div><b>' + esc(label(g, l)) + '</b><p>' + esc(txt(g, l)) + '</p></div>' + (id !== '_s' ? '<button class="sl-x" data-rm="' + g + '" aria-label="' + L('Scoate', 'Remove') + '">×</button>' : '') + '</div>').join('') : '<div class="empty">' + L('Lista e goală.', 'The list is empty.') + '</div>') +
+    (id !== '_s' ? '<div class="row" style="margin-top:12px"><button class="btn ghost" id="slRen">' + L('Redenumește', 'Rename') + '</button><button class="btn ghost" id="slDel">' + L('Șterge lista', 'Delete list') + '</button></div>' : '');
+  openSheet('📋 ' + c.name, h, body => {
+    const sh = body.querySelector('#slSheet'); if (sh) sh.onclick = () => { closeSheet(); stInsert({ type: 'v', gs }); toast(L('Adăugat în foaie', 'Added to the sheet')); };
+    body.querySelectorAll('.sl-r').forEach(r => r.onclick = e => { if (e.target.closest('[data-rm]')) return; closeSheet(); if (STUDY.open) stNavTo(+r.dataset.g); });
+    body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { delete c.items[b.dataset.rm]; persist(); collapse(b.closest('.sl-r')); });
+    const rn = body.querySelector('#slRen'); if (rn) rn.onclick = () => { const v = (prompt(L('Numele listei:', 'List name:'), c.name) || '').trim(); if (v) { c.name = v; persist(); stList(id); } };
+    const dl = body.querySelector('#slDel'); if (dl) dl.onclick = () => { if (!confirmTwice('dl' + id)) return; S.cols = S.cols.filter(x => x.id !== id); persist(); stLists(); };
+  }, true);
+}
+/* harmony of the Gospels (A. T. Robertson, 1922, public domain) */
+let harmCbs = null;
+function loadHarm(cb) { if (window.HARM) { cb(); return; } if (harmCbs) { harmCbs.push(cb); return; } harmCbs = [cb]; const s = document.createElement('script'); s.src = 'harmony.js'; s.onload = () => { const c = harmCbs; harmCbs = null; c.forEach(f => f()); }; document.head.appendChild(s); }
+const HB = { 39: ['Matei', 'Matthew'], 40: ['Marcu', 'Mark'], 41: ['Luca', 'Luke'], 42: ['Ioan', 'John'], 43: ['Faptele', 'Acts'], 45: ['1 Corinteni', '1 Corinthians'] };
+function hRefTxt(rs) { const l = stLang(); return rs.map(([b, c, v, c2, v2]) => BK[l][b] + ' ' + c + (v2 === 999 ? (c2 !== c ? '–' + c2 : '') : ':' + v + (c2 !== c ? '–' + c2 + ':' + v2 : v2 !== v ? '–' + v2 : ''))).join('; '); }
+function hVerses(rs) { const out = []; rs.forEach(([b, c, v, c2, v2]) => { for (let cc = c; cc <= c2; cc++) { const n = (BIB.ro[b][cc - 1] || []).length; for (let vv = cc === c ? v : 1; vv <= (cc === c2 ? Math.min(v2, n) : n); vv++) out.push(G(b, cc - 1, vv - 1)); } }); return out; }
+function harmFor(g) { if (!window.HARM) return []; const r = ref(g); return HARM.secs.filter(s => s[4].some(rs => rs.some(([b, c, v, c2, v2]) => b === r.b && (r.c + 1 > c || (r.c + 1 === c && r.v + 1 >= v)) && (r.c + 1 < c2 || (r.c + 1 === c2 && r.v + 1 <= v2))))); }
+function openHarmony(sec) {
+  loadHarm(() => {
+    if (sec != null) { openHarmSec(sec); return; }
+    let h = '<p class="hint">' + L('Evenimentele din viața lui Isus în ordine, cu pasajele paralele din cele patru Evanghelii. Titlurile sunt deocamdată în engleză.', 'The events of the life of Jesus in order, with the parallel passages of the four Gospels.') + '</p>';
+    HARM.parts.forEach((p, pi) => { h += '<div class="sec">' + (pi + 1) + '. ' + esc(p) + '</div>' + HARM.secs.filter(s => s[2] === pi).map(s => '<button class="mitem hm-s" data-hs="' + esc(s[0]) + '"><b>§' + esc(s[0]) + '</b> ' + esc(s[1]) + '<small>' + esc(s[4].map(rs => HB[rs[0][0]] ? L(HB[rs[0][0]][0], HB[rs[0][0]][1]) : '').join(' · ')) + '</small></button>').join(''); });
+    h += '<p class="cs-note">' + L('Sursa: ', 'Source: ') + esc(HARM.src) + '</p>';
+    openSheet(L('Armonia Evangheliilor', 'Harmony of the Gospels'), h, body => body.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => openHarmSec(b.dataset.hs)));
+  });
+}
+function openHarmSec(n) {
+  const s = HARM.secs.find(x => x[0] === String(n)); if (!s) return; const l = stLang();
+  const cols = s[4].map(rs => { const b = rs[0][0], gs = hVerses(rs); return '<div class="hm-c"><div class="hm-ch"><b>' + esc(L(HB[b][0], HB[b][1])) + '</b><small>' + esc(hRefTxt(rs)) + '</small>' + (STUDY.open ? '<button class="cmp-c" data-hput="' + gs.join(',') + '" aria-label="' + L('În foaie', 'To sheet') + '">' + I.plus + '</button>' : '') + '</div>' + gs.map(g => '<p data-g="' + g + '"><sup>' + (ref(g).v + 1) + '</sup>' + esc(txt(g, l)) + '</p>').join('') + '</div>'; }).join('');
+  const i = HARM.secs.indexOf(s), pv = HARM.secs[i - 1], nx = HARM.secs[i + 1];
+  const h = '<div class="hm-t"><b>§' + esc(s[0]) + ' · ' + esc(s[1]) + '</b><small>' + esc(HARM.parts[s[2]]) + '</small></div><div class="hm-g n' + s[4].length + '">' + cols + '</div>' +
+    '<div class="row" style="margin-top:12px">' + (pv ? '<button class="btn ghost" data-hn="' + esc(pv[0]) + '">‹ §' + esc(pv[0]) + '</button>' : '') + (nx ? '<button class="btn ghost" data-hn="' + esc(nx[0]) + '">§' + esc(nx[0]) + ' ›</button>' : '') + '</div>';
+  openSheet(L('Armonie', 'Harmony') + ' · §' + s[0], h, body => {
+    body.querySelectorAll('[data-hn]').forEach(b => b.onclick = () => openHarmSec(b.dataset.hn));
+    body.querySelectorAll('[data-hput]').forEach(b => b.onclick = () => { closeSheet(); stInsert({ type: 'v', gs: b.dataset.hput.split(',').map(Number) }); });
+    body.querySelectorAll('.hm-c p[data-g]').forEach(p => p.onclick = () => { if (STUDY.open) { closeSheet(); stNavTo(+p.dataset.g); } });
+  }, true);
+}
+/* commentaries (public domain, English for now) */
+const CMTS = [['scofield', 'Scofield Reference Notes (1917)', 'Scofield'], ['fbmeyer', 'F. B. Meyer — Through the Bible Day by Day', 'Meyer'], ['gaebelein', 'Gaebelein — The Annotated Bible', 'Gaebelein']];
+const cmtLoad = {};
+function loadCmt(id, b, cb) { const k = id + ':' + b; if (window.CMT && CMT[k]) { cb(); return; } if (cmtLoad[k]) { cmtLoad[k].push(cb); return; } cmtLoad[k] = [cb]; const s = document.createElement('script'); s.src = 'cm/' + id + '_' + b + '.js'; const done = () => { const c = cmtLoad[k]; delete cmtLoad[k]; c.forEach(f => f()); }; s.onload = done; s.onerror = done; document.head.appendChild(s); }
+function cmtFor(id, g) { const r = ref(g), rows = (window.CMT && CMT[id + ':' + r.b]) || []; const ch = rows.filter(x => x[0] === r.c + 1);
+  const exact = ch.filter(x => x[1] === r.v + 1); if (exact.length) return { rows: exact, kind: 'v' };
+  const prev = ch.filter(x => x[1] > 0 && x[1] <= r.v + 1); if (prev.length && id !== 'scofield') return { rows: [prev[prev.length - 1]], kind: 'p' };
+  return { rows: ch.filter(x => x[1] === 0), kind: 'c' }; }
+function cmtHtml(t) { return t.split(/\n{2,}/).map(p => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join(''); }
+function openComment(g, which, push) {
+  const r = ref(g), l = stLang(); let left = CMTS.length;
+  CMTS.forEach(([id]) => loadCmt(id, r.b, () => { if (--left) return;
+    const have = CMTS.filter(([id]) => cmtFor(id, g).rows.length); let cur = which && have.some(x => x[0] === which) ? which : (have[0] || CMTS[0])[0];
+    const draw = body => { const c = cmtFor(cur, g), nm = CMTS.find(x => x[0] === cur);
+      body.querySelector('#cmTabs').innerHTML = CMTS.map(([id, , ab]) => { const n = cmtFor(id, g).rows.length; return '<button data-cm="' + id + '"' + (id === cur ? ' class="on"' : '') + (n ? '' : ' disabled') + '>' + ab + '</button>'; }).join('');
+      body.querySelector('#cmBody').innerHTML = (c.rows.length ? (c.kind === 'p' ? '<p class="hint">' + L('Comentariul pasajului care cuprinde versetul:', 'Comment on the passage that includes the verse:') + '</p>' : c.kind === 'c' ? '<p class="hint">' + L('Introducerea capitolului:', 'Chapter introduction:') + '</p>' : '') + c.rows.map(x => '<div class="cm-e">' + (x[1] ? '<b class="cm-v">' + esc(BK[l][r.b] + ' ' + x[0] + ':' + x[1]) + '</b>' : '') + cmtHtml(x[2]) + '</div>').join('') : '<div class="empty">' + L('Niciun comentariu pentru acest verset.', 'No comment on this verse.') + '</div>') +
+        '<p class="cs-note">' + esc(nm[1]) + ' · ' + L('domeniu public · text original în engleză, traducerea în română urmează', 'public domain') + '</p>' + (STUDY.open && c.rows.length ? '<button class="btn ghost" id="cmPut">' + I.plus + ' ' + L('Pune comentariul în foaie', 'Put the comment in the sheet') + '</button>' : '');
+      body.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { cur = b.dataset.cm; draw(body); });
+      const p = body.querySelector('#cmPut'); if (p) p.onclick = () => { closeSheet(); stInsert({ type: 't', h: '<p><b>' + esc(nm[2] + ' · ' + label(g, l)) + '</b></p>' + c.rows.map(x => cmtHtml(x[2])).join('') }); };
+    };
+    openSheet(L('Comentarii', 'Commentaries') + ' · ' + label(g, l), '<div class="cm-tabs" id="cmTabs"></div><div id="cmBody"></div>', body => draw(body), push);
+  }));
+}
 /* ===== Cronologie biblică (grafic cu zoom și căutare) ===== */
 let chronCbs = null;
 function loadChron(cb) {
@@ -4347,6 +4446,8 @@ function stRenderBible() {
       e.stopPropagation(); const g = +ac.dataset.g, k = ac.dataset.va, bar = ac.closest('.sva'); hap(0);
       if (k === 'd') { const old = bar.querySelector('.dexw'); if (old) { old.remove(); return; } const ws = [...new Set((txt(g, 'ro').match(/[\p{L}\-]{3,}/gu) || []).map(dexWord))]; const d = document.createElement('div'); d.className = 'dexw'; d.innerHTML = '<div class="hint">' + L('Alege cuvântul:', 'Pick the word:') + '</div>' + ws.map(w => '<button class="chip" data-dexw="' + esc(w) + '">' + esc(w) + '</button>').join(''); d.querySelectorAll('[data-dexw]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openDex(b.dataset.dexw); }); bar.appendChild(d); return; }
       if (k === 'o') { stOrig(g); return; }
+      if (k === 'c') { openCompare(g); return; } if (k === 'k') { openComment(g); return; } if (k === 'l') { openSaveTo(g); return; }
+      if (k === 'h') { const hs = harmFor(g); if (hs.length === 1) openHarmSec(hs[0][0]); else openSheet(L('Paralele', 'Parallels'), hs.map(x => '<button class="mitem" data-hs="' + esc(x[0]) + '"><b>§' + esc(x[0]) + '</b> ' + esc(x[1]) + '</button>').join(''), b2 => b2.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => openHarmSec(b.dataset.hs))); return; }
       if (k === 'w') stWords(g, bar); else if (k === 'x') stXrefs(g, bar); else if (k === 'p') stPeople(g, bar); else if (k === 'm') { const rv = ref(g); openMap(placesInVerse(g), L('Locuri · ', 'Places · ') + label(g, l), [rv.b, rv.c, pEncG(g)]); }
       else { stInsert({ type: 'v', gs: STUDY.sel.includes(g) && STUDY.sel.length > 1 ? STUDY.sel.slice() : [g] }); STUDY.sel = []; stMarkSel(); stShowBar(null); }
       return;
@@ -4380,9 +4481,14 @@ function stShowBar(row) {
     (nx ? '<button data-va="x" data-g="' + g + '">' + I.link + L('Trimiteri', 'Cross-refs') + ' <small>' + nx + '</small></button>' : '') +
     (window.GEO && placesInVerse(g).length ? '<button data-va="m" data-g="' + g + '"><b>📍</b>' + L('Hartă', 'Map') + ' <small>' + placesInVerse(g).length + '</small></button>' : '') +
     (window.PEOPLE && peopleInVerse(g).length ? '<button data-va="p" data-g="' + g + '"><b>👤</b>' + L('Persoane', 'People') + ' <small>' + peopleInVerse(g).length + '</small></button>' : '') +
+    '<button data-va="c" data-g="' + g + '"><b>🔀</b>' + L('Compară', 'Compare') + '</button>' +
+    '<button data-va="k" data-g="' + g + '"><b>💬</b>' + L('Comentarii', 'Commentaries') + '</button>' +
+    (window.HARM && harmFor(g).length ? '<button data-va="h" data-g="' + g + '"><b>⇄</b>' + L('Paralele', 'Parallels') + '</button>' : '') +
+    '<button data-va="l" data-g="' + g + '"><b>📋</b>' + L('În listă', 'To list') + '</button>' +
     (stLang() === 'ro' ? '<button data-va="d" data-g="' + g + '"><b>📖</b>DEX</button>' : '') +
     '<button data-va="a" data-g="' + g + '" class="pri">' + I.plus + L('În foaie', 'To sheet') + '</button>';
   row.after(bar);
+  if (!window.HARM && isNT(g) && ref(g).b <= 42) loadHarm(() => { if (bar.isConnected) stShowBar(row); });
   if (!window.PEOPLE) loadPeople(() => { if (bar.isConnected) stShowBar(row); });
   else if (!window.GEO) loadGeo(() => { if (bar.isConnected) stShowBar(row); });
 }
@@ -4625,6 +4731,7 @@ function stBlockHtml(p) {
     const e = lexEntry(p.code) || ['', p.code, '', '', '']; const def = (meaning(p.code, e) || '').replace(/\s+/g, ' ');
     return '<div class="nx" data-s="' + p.code + '"><span class="h" contenteditable="false">⠿</span><span class="nr" contenteditable="false">' + (p.code[0] === 'H' ? L('Ebraică', 'Hebrew') : L('Greacă', 'Greek')) + ' · ' + p.code + (p.g != null ? ' · ' + esc(label(p.g, l)) : '') + '</span><b class="' + (p.code[0] === 'H' ? 'heb' : 'grk') + '">' + esc(e[0]) + '</b> <i>' + esc(e[1]) + (e[2] ? ' (' + esc(e[2]) + ')' : '') + '</i> — ' + sLink(def, true) + '</div>';
   }
+  if (p.type === 't') return '<div class="nt"><span class="h" contenteditable="false">⠿</span>' + p.h + '</div>';
   return '';
 }
 function stTopBlock(node) {
@@ -4783,6 +4890,9 @@ function stNewSheet() {
 function stMore() {
   const z = S.noteZoom || 1;
   const h = '<div class="row"><span>' + L('Mărimea foii', 'Sheet text size') + '</span><div class="seg">' + [[0.85, 'S'], [1, 'M'], [1.2, 'L'], [1.45, 'XL']].map(([v, t]) => '<button data-z="' + v + '" class="' + (Math.abs(z - v) < .01 ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
+    '<button class="mitem" id="stLists">📋 ' + L('Liste de versete', 'Verse lists') + '<small>›</small></button>' +
+    '<button class="mitem" id="stHarm">⇄ ' + L('Armonia Evangheliilor', 'Harmony of the Gospels') + '<small>›</small></button>' +
+    '<button class="mitem" id="stCmt">💬 ' + L('Comentarii la versetul curent', 'Commentaries on the current verse') + '<small>›</small></button>' +
     '<button class="mitem" id="stChron">' + I.chron + L('Cronologie biblică', 'Biblical chronology') + '<small>›</small></button>' +
     '<button class="mitem" id="stTpl">' + I.plus + L('Foaie nouă din model', 'New sheet from template') + '<small>›</small></button>' +
     '<button class="mitem" id="stShare">' + I.share + L('Distribuie foaia', 'Share sheet') + '</button>' +
@@ -4792,6 +4902,7 @@ function stMore() {
   openSheet(L('Foaia de studiu', 'Study sheet'), h, body => {
     body.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { S.noteZoom = +b.dataset.z; persist(); $('#stDoc').style.fontSize = Math.round(17 * S.fs * S.noteZoom) + 'px'; body.querySelectorAll('[data-z]').forEach(x => x.classList.toggle('on', x === b)); });
     body.querySelector('#stTpl').onclick = () => stNewSheet();
+    body.querySelector('#stLists').onclick = () => stLists(); body.querySelector('#stHarm').onclick = () => openHarmony(); body.querySelector('#stCmt').onclick = () => openComment(STUDY.sel.length ? STUDY.sel[0] : STUDY.g);
     body.querySelector('#stChron').onclick = () => { closeSheet(); const rr = ref(STUDY.g); openChron(rr.b === 0 && rr.c < 11 ? 'g' : BOOKY[rr.b]); };
     const text = () => { stSave(true); const d = $('#stDoc'); return d.innerText.replace(/⠿/g, '').replace(/\n{3,}/g, '\n\n').trim(); };
     body.querySelector('#stShare').onclick = () => { const t = text(); if (A && A.share) A.share(t); else if (navigator.share) navigator.share({ text: t }).catch(() => {}); else { try { clipCopy(t); toast(L('Copiat', 'Copied')); } catch (e) {} } };
