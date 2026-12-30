@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.65';
+const APP_VER = '9.66';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -2337,7 +2337,11 @@ const GNAMES = [
   ['Dumnezeu', 'Theos', 'G2316', [53, 1, 4], 'God', 'ISBE · Baker'], ['Domnul', 'Kyrios', 'G2962', [49, 1, 10], 'Lord', 'ISBE · Baker'], ['Tatăl', 'Pater', 'G3962', [39, 5, 8], 'Father', 'ISBE · Baker'],
   ['Stăpâne', 'Despotes', 'G1203', [43, 3, 23], null, 'ISBE'], ['Cel Preaînalt', 'Hypsistos', 'G5310', [41, 0, 31], null, 'ISBE'], ['Împăratul veșniciilor', 'Basileus ton aionon', 'G935', [53, 0, 16], 'King', 'ISBE'],
   ['Împăratul împăraților și Domnul domnilor', 'Basileus basileon, Kyrios kyrion', 'G935', [65, 18, 15], null, 'ISBE'], ['Singurul Stăpânitor', 'Dynastes', 'G1413', [53, 5, 14], null, 'ISBE'],
-  ['Păstorul și Episcopul sufletelor', 'Episkopos', 'G1985', [59, 1, 24], 'Bishop', 'ISBE'], ['Isus', 'Iesous', 'G2424', [39, 0, 20], 'Jesus', 'Baker']
+  ['Păstorul și Episcopul sufletelor', 'Episkopos', 'G1985', [59, 1, 24], 'Bishop', 'ISBE'], ['Isus', 'Iesous', 'G2424', [39, 0, 20], 'Jesus', 'Baker'],
+  ['Împărat peste tot pământul', 'Melek', 'H4428', [18, 46, 6], 'King'], ['Foc mistuitor', 'Esh okhlah', 'H784', [4, 3, 23], null], ['Olarul', 'Yotser', 'H3335', [22, 63, 7], 'Potter'],
+  ['Ca o mamă care mângâie', 'ke-ish asher immo tenachamennu', 'H517', [22, 65, 12], null], ['Lumina', 'Phos', 'G5457', [61, 0, 4], 'Light'], ['Duh', 'Pneuma', 'G4151', [42, 3, 23], 'Spirit'],
+  ['Dragoste', 'Agape', 'G26', [61, 3, 7], 'Love'], ['Cel ce este, Cel ce era și Cel ce vine', 'ho on kai ho en kai ho erchomenos', 'G2064', [65, 0, 7], null], ['Tatăl, Fiul și Sfântul Duh', 'Pater, Huios, Hagion Pneuma', 'G4151', [39, 27, 18], 'Trinity'],
+  ['Ca o găină care își strânge puii', 'ornis', 'G3733', [39, 22, 36], null]
 ];
 function openGodNames() {
   loadDict(() => loadLex(() => {
