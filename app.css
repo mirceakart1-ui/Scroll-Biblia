@@ -753,9 +753,9 @@ html.day .fn-r{background:rgba(0,0,0,.04)}
 /* study top bar on phones: two tidy rows instead of overflowing */
 @media (max-width:640px){
   .st-top{flex-wrap:wrap;row-gap:4px;padding:6px 8px}
-  #stExit{order:1}.st-title{order:2;flex:1 1 calc(100% - 140px);min-width:0}#stNew{order:3}#stMore{order:4}
-  .st-seg{order:5;flex:1 1 auto}
-  #stAddBib{order:6}#stTheme{order:7}#stFeed{order:8}
+  #stExit{order:1}.st-title{order:2;flex:1 1 calc(100% - 180px);min-width:0}#stSearchTop{order:3}#stNew{order:4}#stMore{order:5}
+  .st-seg{order:6;flex:1 1 auto}
+  #stAddBib{order:7}#stTheme{order:8}#stFeed{order:9}
   .st-seg button{flex:1;justify-content:center}
   .st-ib{width:38px;height:38px}
 }
@@ -1515,3 +1515,8 @@ html.day #atlas .leaflet-bar a{background:#fff;color:#222}
 #atlas svg{max-width:none!important}
 #atMap{position:relative}#atMap::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:450;box-shadow:inset 0 0 60px rgba(0,0,0,.35)}
 #atlas .at-realist-dummy{}
+html.pgfull #verWm{display:none}
+.sdeep{display:flex;flex-direction:column;gap:4px;margin:0 0 6px}
+.sdp{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:.5px solid var(--ln,rgba(127,127,127,.25));background:rgba(127,127,127,.06);color:inherit;font:inherit;font-size:14px;line-height:1.35}
+.sdp small{opacity:.6;font-size:12px}
+.sdp b.heb,.sdp b.grk{font-weight:500;font-size:16px}

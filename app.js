@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.63';
+const APP_VER = '9.64';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -1900,14 +1900,14 @@ function roNames(g) {
 function openExplore(g, ci, ps, pl) {
   const l = S.lang === 'en' ? 'en' : 'ro', r = ref(g), ws = origWords(g), heb = !isNT(g);
   let h = '<div class="xp-c"><div class="xp-t">📜 ' + L('Original · ' + (heb ? 'ebraică' : 'greacă'), 'Original · ' + (heb ? 'Hebrew' : 'Greek')) + '</div><div class="xp-l">' +
-    ws.map(w => { const e = lexEntry(w.s) || ['', '', '', '', '']; return '<button class="orow" data-s="' + w.s + '"><span class="oen">' + esc(w.en) + '</span><span class="oor ' + (heb ? 'heb' : 'grk') + '">' + esc(e[0]) + '</span><span class="otr">' + esc(e[1]) + ' · ' + w.s + '</span><span class="odef">' + esc(shortDef(e, w.s)) + '</span></button>'; }).join('') +
+    ws.map(w => { const e = lexEntry(w.s) || ['', '', '', '', '']; return '<button class="orow" data-s="' + w.s + '"><span class="oen">' + esc(UI_EN ? w.en : ((window.IL_GLOSS && IL_GLOSS[w.s]) || w.en)) + '</span><span class="oor ' + (heb ? 'heb' : 'grk') + '">' + esc(e[0]) + '</span><span class="otr">' + esc(e[1]) + ' · ' + w.s + '</span><span class="odef">' + esc(shortDef(e, w.s)) + '</span></button>'; }).join('') +
     '</div><div class="xp-n">' + L('Fiecare cuvânt are numele lui (cuvântul din traducere), forma originală, pronunția și sensul. Ordinea e cea din KJV. Atinge un cuvânt pentru dicționar.', 'Each word shows its name (the translated word), the original form, pronunciation and meaning. Order follows the KJV. Tap a word for its lexicon entry.') + '</div></div>';
   if (ci) h += '<button class="xp-c xp-b" data-xv="c"><i>' + I.chron + '</i><span><b>' + L('Cronologie', 'Timeline') + '</b><small>' + esc(String(ci[2][0]).slice(0, 40)) + '</small></span></button>';
   if (ps.length) h += '<div class="xp-c"><div class="xp-t">👤 ' + L('Persoane', 'People') + '</div>' + ps.map(i => pMiniI(i)).join('') + '</div>';
   if (pl.length) h += '<button class="xp-c xp-b" data-xv="m"><i>📍</i><span><b>' + L('Hartă', 'Map') + '</b><small>' + pl.length + ' ' + L('locuri', 'places') + '</small></span></button>';
   openSheet(L('Explorează', 'Explore') + ' · ' + label(g, l), h, body => {
     body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => openWord(b.dataset.s, true, g));
-    if (!UI_EN) loadAlign(err => { if (err || !body.isConnected) return; const rn = roNames(g); body.querySelectorAll('.orow').forEach(b => { const w = rn[b.dataset.s], o = b.querySelector('.oen'); if (w && o) o.insertAdjacentHTML('beforeend', ' <em class="ron">→ ' + esc(w) + '</em>'); }); });
+    if (!UI_EN) loadAlign(err => { if (err || !body.isConnected) return; const rn = roNames(g); body.querySelectorAll('.orow').forEach(b => { const w = rn[b.dataset.s], o = b.querySelector('.oen'); if (w && o) o.textContent = w; }); });
     body.querySelectorAll('[data-p]').forEach(x => x.onclick = () => openPerson(+x.dataset.p));
     body.querySelectorAll('[data-xv]').forEach(b => b.onclick = () => { if (b.dataset.xv === 'c') openChronAtG(g); else { closeSheet(); openMap(pl, label(g, l), [r.b, r.c, pEncG(g)]); } });
   }, sheetOpen());
@@ -1967,8 +1967,9 @@ function openVerse(g, push, focus, tapped) {
   const ws = origWords(g);
   h += L('<div class="sec" id="words">Cuvinte originale – ', '<div class="sec" id="words">Original words – ') + (isNT(g) ? L('greacă', 'Greek') : L('ebraică', 'Hebrew')) + '</div>';
   if (tapped) h += L('<div class="hint">Ai atins „', '<div class="hint">You tapped “') + esc(tapped) + L('”. Alege cuvântul corespunzător din lista de mai jos (textul românesc nu e aliniat cuvânt cu cuvânt cu originalul).</div>', '”. Pick the matching word from the list below (the Romanian text isn\'t aligned word-by-word with the original).</div>');
-  h += ws.map(w => { const e = lexEntry(w.s) || ['', '', '', '', '']; return '<button class="orow" data-s="' + w.s + '"><span class="oen">' + esc(w.en) + '</span><span class="oor ' + (w.s[0] === 'H' ? 'heb' : 'grk') + '">' + esc(e[0]) + '</span><span class="otr">' + esc(e[1]) + ' · ' + w.s + '</span><span class="odef">' + esc(shortDef(e, w.s)) + '</span></button>'; }).join('');
+  h += ws.map(w => { const e = lexEntry(w.s) || ['', '', '', '', '']; return '<button class="orow" data-s="' + w.s + '"><span class="oen">' + esc(UI_EN ? w.en : ((window.IL_GLOSS && IL_GLOSS[w.s]) || w.en)) + '</span><span class="oor ' + (w.s[0] === 'H' ? 'heb' : 'grk') + '">' + esc(e[0]) + '</span><span class="otr">' + esc(e[1]) + ' · ' + w.s + '</span><span class="odef">' + esc(shortDef(e, w.s)) + '</span></button>'; }).join('');
   openSheet(label(g, l), h, body => {
+    if (!UI_EN) loadAlign(err => { if (err || !body.isConnected) return; const rn = roNames(g); body.querySelectorAll('.orow').forEach(b => { const w = rn[b.dataset.s], o = b.querySelector('.oen'); if (w && o) o.textContent = w; }); });
     vLinks(body, g);
     body.querySelectorAll('[data-onv]').forEach(b => b.onclick = () => openOnv(b.dataset.onv, +b.dataset.g));
     body.querySelectorAll('[data-x]').forEach(b => b.onclick = () => openVerse(+b.dataset.x, true));
@@ -2191,7 +2192,7 @@ function dMatch(g, word) {
 const dRO = () => !UI_EN && !!window.DICT_E_RO;
 const dParts = (hw, en) => (!en && dRO() && DICT_E_RO[hw]) || DICT_E[hw] || [];
 const dIsRo = (hw, en) => !en && dRO() && !!DICT_E_RO[hw];
-const dTitle = hw => (dRO() && window.DICT_T_RO && DICT_T_RO[hw]) || hw;
+const dTitle = hw => { const t = dRO() && window.DICT_T_RO && DICT_T_RO[hw]; return t ? t.replace(/\s*\(([^)]+)\)$/, (m, x) => x.toLowerCase() === hw.toLowerCase() ? '' : m) : hw; };
 const dMean = hw => (!UI_EN && window.DICT_H_RO && DICT_H_RO[hw]) || (window.DICT_H || {})[hw];
 const nvName = k => (!UI_EN && window.NAVE_T_RO && NAVE_T_RO[k]) || (k.charAt(0) + k.slice(1).toLowerCase());
 const nvLab = t => (!UI_EN && window.NAVE_L_RO && NAVE_L_RO[t]) || t;
@@ -2234,7 +2235,7 @@ const DICT_SRC = () => '<div class="xsrcs"><p><b>M. G. Easton, <i>Illustrated Bi
   '<p class="xlinks"><a href="https://github.com/garydavenport73/eastons-bible-dictionary-json" data-url>Easton · ' + L('text digital (GitHub)', 'digital text (GitHub)') + '</a><a href="https://github.com/BradyStephenson/bible-data" data-url>Hitchcock · BibleData (CC BY 4.0)</a><a href="https://www.biblegateway.com/resources/dictionaries/info/" data-url>Bible Gateway · ' + L('despre dicționare', 'about the dictionaries') + '</a></p></div>';
 function openDict(hw, push) {
   if (!window.DICT_E || !window.NAVE) { loadDict(e => !e && loadNave(() => openDict(hw, push))); return; }
-  openSheet(dTitle(hw) + (dTitle(hw) !== hw ? ' (' + hw + ')' : '') + ' · ' + L('Dicționar biblic', 'Bible dictionary'), '<div class="wext dict">' + dictHtml(hw) + '</div>', body => {
+  openSheet(dTitle(hw) + ' · ' + L('Dicționar biblic', 'Bible dictionary'), '<div class="wext dict">' + dictHtml(hw) + '</div>', body => {
     const box = body.querySelector('.wext'); bindExt(box, null, 'sheet');
     box.addEventListener('click', e => { const ub = e.target.closest('[data-unit]'); if (ub) { e.stopPropagation(); openUnits(ub.dataset.unit, true); return; } const dl = e.target.closest('[data-dlang]'); if (dl) { e.stopPropagation(); box.dataset.en = box.dataset.en === '1' ? '' : '1'; box.innerHTML = dictHtml(hw, box.dataset.en === '1'); hap(0); return; } const hl = e.target.closest('[data-hw]'); if (hl) { e.stopPropagation(); openDict(hl.dataset.hw, true); return; } const nv = e.target.closest('[data-dnave]'); if (nv) { e.stopPropagation(); openNave(nv.dataset.dnave, true); return; } const s = e.target.closest('[data-dsrc]'); if (!s) return; e.stopPropagation(); fnPop(s, '<div class="fn-h">' + L('Surse', 'Sources') + '</div>' + DICT_SRC(), p => p.querySelectorAll('[data-url]').forEach(a => a.onclick = ev => { ev.preventDefault(); try { A && A.openUrl ? A.openUrl(a.href) : window.open(a.href, '_blank'); } catch (er) {} })); });
   }, push || sheetOpen());
@@ -2270,7 +2271,7 @@ function openDictSearch() {
       body.querySelector('#dUnits').onclick = () => openUnits(null, true);
       const q = body.querySelector('#dq'), res = body.querySelector('#dres'), keys = Object.keys(DICT_E).concat(Object.keys(DICT_H).filter(k => !DICT_E[k]));
       const run = () => { const v = dNorm(q.value); if (!v) { res.innerHTML = ''; return; } const hit = keys.filter(k => dNorm(k).startsWith(v) || dNorm(dTitle(k)).startsWith(v)).slice(0, 60);
-        res.innerHTML = hit.length ? hit.map(k => '<button class="mitem" data-hw="' + esc(k) + '"><b>' + esc(dTitle(k)) + (dTitle(k) !== k ? ' <small>' + esc(k) + '</small>' : '') + '</b><small>' + esc((dMean(k) || '').slice(0, 40)) + '</small></button>').join('') : '<div class="empty">' + L('Niciun rezultat.', 'No results.') + '</div>';
+        res.innerHTML = hit.length ? hit.map(k => '<button class="mitem" data-hw="' + esc(k) + '"><b>' + esc(dTitle(k)) + '</b><small>' + esc((dMean(k) || '').slice(0, 40)) + '</small></button>').join('') : '<div class="empty">' + L('Niciun rezultat.', 'No results.') + '</div>';
         res.querySelectorAll('[data-hw]').forEach(b => b.onclick = () => DICT_E[b.dataset.hw] ? openDict(b.dataset.hw, true) : dictPop(b, { hw: b.dataset.hw })); };
       q.oninput = run; setTimeout(() => q.focus(), 60);
     }, sheetOpen());
@@ -2364,6 +2365,8 @@ function ilRo(c, rn, en, g) {
   /* Romanian gloss: the Cornilescu word aligned in this verse, else the first real meaning from the Romanian Strong lexicon */
   if (c === 'H853') return L('(complement)', '(object)');
   if (c === 'G3588') return L('(articol)', '(the)');
+  const PR = { H413: 'la, către', H5921: 'peste, pe', H854: 'cu', H5973: 'cu', H3588: 'căci, că', H834: 'care', H3605: 'tot, toți', H4480: 'din', H3808: 'nu', H408: 'nu', H3651: 'așa', H3478: 'Israel', H5704: 'până la', H996: 'între', H8478: 'sub', H6440: 'înaintea', G2532: 'și', G1722: 'în', G1161: 'iar, dar', G3754: 'că', G1519: 'în, spre', G1537: 'din', G1909: 'pe, peste', G3756: 'nu', G3361: 'nu', G4314: 'către', G575: 'de la', G1223: 'prin', G3326: 'cu, după', G5259: 'de către', G1063: 'căci', G3767: 'deci', G235: 'ci, dar' };
+  if (!UI_EN && PR[c]) return PR[c];
   if (rn[c]) { const w = rn[c], cap = w[0].toUpperCase() + w.slice(1); return g != null && txt(g, 'ro').includes(cap) && !txt(g, 'ro').includes(' ' + w) ? cap : w; }
   /* glossary built from Cornilescu: the Romanian word it uses most often for this original word */
   if (window.IL_GLOSS && IL_GLOSS[c]) return IL_GLOSS[c];
@@ -2447,6 +2450,10 @@ function wordName(code, e, g) {
   try { if (window.PEOPLE) { const i = personFor(code, g); if (i >= 0) { const p = PEOPLE[i]; return pShort(UI_EN ? (p.e || p.n) : p.n); } } } catch (x) {}
   let d = shortDef(e, code) || ''; d = d.split(/\s[-–]\s|[;,(:]/)[0].replace(/[.\s]+$/, '').trim(); if (d.length > 32) d = d.slice(0, 30).replace(/\s\S*$/, '') + '…'; return d;
 }
+/* Romanian words that render a Strong number in the Cornilescu text (from the word alignment) */
+function roUse(code, gs) { const cnt = {}, re = new RegExp('(?:^|;)' + code + ':([\\d.e-]+)');
+  gs.slice(0, 500).forEach(g => (txt(g, 'ro').match(/[\p{L}][\p{L}'’-]*/gu) || []).forEach(t => { if (t.length < 3) return; const st = alStem(t); let row = st && RO_AL[st]; for (let j = st ? st.length - 1 : 0; !row && j >= 5; j--) row = RO_AL[st.slice(0, j)]; if (!row) return; const m = row.match(re); if (m && +m[1] >= .2) { const k = t.toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; } }));
+  return Object.entries(cnt).sort((a, b) => b[1] - a[1]); }
 function openWord(code, push, fromG) {
   if (!window.LEX_H) { loadLex(() => openWord(code, push, fromG)); return; }
   if (!window.PEOPLE && typeof loadPeople === 'function') { loadPeople(() => openWord(code, push, fromG)); return; }
@@ -2459,14 +2466,17 @@ function openWord(code, push, fromG) {
   h += personMini(code, fromG) + placeCard(code);
   h += '<button class="btn ghost" id="wnt">' + I.pen + ' ' + L('Pune explicația în notițe', 'Add explanation to notes') + '</button>';
   h += L('<div class="sec">Semnificație și origine</div><p class="wdef">', '<div class="sec">Meaning and origin</div><p class="wdef">') + linkify(meaning(code, e) || '—') + '</p>';
-  if (e[4]) h += L('<div class="sec">Cum e tradus în KJV</div><p class="wdef">', '<div class="sec">How the KJV translates it</div><p class="wdef">') + linkify(e[4]) + '</p>';
+  if (!UI_EN) h += '<div class="sec">Cum e tradus în Cornilescu</div><div class="chips big" id="wro"><span class="hint">Se încarcă…</span></div>';
+  else if (e[4]) h += '<div class="sec">How the KJV translates it</div><p class="wdef">' + linkify(e[4]) + '</p>';
   h += '<div class="sec">' + L('Explicație pe larg (lexicon)', 'In-depth (lexicon)') + '</div><div class="wext" id="wext"><p class="hint">' + L('Se încarcă…', 'Loading…') + '</p></div>';
-  if (oc.words.length) h += L('<div class="sec">Cuvinte englezești folosite</div><div class="chips big">', '<div class="sec">English words used</div><div class="chips big">') + oc.words.slice(0, 14).map(([w, c]) => '<span class="chip ghost">' + esc(w) + ' <b>' + c + '</b></span>').join('') + '</div>';
+  if (UI_EN && oc.words.length) h += L('<div class="sec">Cuvinte englezești folosite</div><div class="chips big">', '<div class="sec">English words used</div><div class="chips big">') + oc.words.slice(0, 14).map(([w, c]) => '<span class="chip ghost">' + esc(w) + ' <b>' + c + '</b></span>').join('') + '</div>';
   h += L('<div class="sec">Unde mai apare</div>', '<div class="sec">Where else it appears</div>') + listItems(oc.gs.slice(0, 60), L('Nicio apariție.', 'No occurrences.'), false);
   if (oc.gs.length > 60) h += L('<div class="hint">Primele 60 din ', '<div class="hint">First 60 of ') + oc.gs.length + '.</div>';
   openSheet((heb ? L('Ebraică · ', 'Hebrew · ') : L('Greacă · ', 'Greek · ')) + wordName(code, e, fromG) + ' · ' + e[1], h, body => {
     body.querySelector('#wnt').onclick = () => stAddFromSheet({ type: 'w', code, g: fromG }); bindUrls(body); fillPersonMini(body); body.addEventListener('click', ev => { const pm = ev.target.closest('.pp-mini[data-p]'); if (pm) openPerson(+pm.dataset.p); });
     body.querySelectorAll('a[data-s]').forEach(a => a.onclick = () => openWord(a.dataset.s, true));
+    if (!UI_EN) loadAlign(() => { const w = body.querySelector('#wro'); if (!w) return; const u = roUse(code, oc.gs).slice(0, 16);
+      w.innerHTML = u.length ? u.map(([x, c]) => '<span class="chip ghost">' + esc(x) + ' <b>' + c + '</b></span>').join('') : '<span class="hint">—</span>'; });
     loadExt(() => { const w = body.querySelector('#wext'); if (!w) return; w.innerHTML = extHtml(code); bindExt(w, code, 'sheet'); });
     body.querySelectorAll('.item').forEach(it => it.onclick = () => openVerse(+it.dataset.g, true));
     if (fromG != null) body.querySelectorAll('.item').forEach(it => { if (+it.dataset.g === fromG) it.classList.add('cur'); });
@@ -3139,7 +3149,7 @@ function stIsWide() { return innerWidth >= 760 || (innerWidth >= 600 && innerWid
 function openStudy(g) {
   let el = $('#study');
   if (!el) { el = document.createElement('section'); el.id = 'study'; document.body.appendChild(el); }
-  STUDY.open = true; STUDY.g = g != null ? g : (STUDY.g != null ? STUDY.g : (S.studyG != null ? S.studyG : (S.readPos || 0)));
+  setTimeout(pgUpd, 0); STUDY.open = true; STUDY.g = g != null ? g : (STUDY.g != null ? STUDY.g : (S.studyG != null ? S.studyG : (S.readPos || 0)));
   try { narrStop && NARR.on && narrStop(); } catch (e) {}
   const n = stCur();
   el.className = stCls();
@@ -3148,6 +3158,7 @@ function openStudy(g) {
       '<button class="st-ib" id="stExit" aria-label="' + L('Închide', 'Close') + '">' + I.back + '</button>' +
       '<button class="st-title" id="stList"><span>' + esc(stTitle(n)) + '</span><i>▾</i></button>' +
       '<div class="st-seg"><button data-pane="bible" title="' + L('Doar Biblia', 'Bible only') + '">' + I.book + '<span>' + L('Biblia', 'Bible') + '</span></button><button data-pane="split" title="' + L('Ecran împărțit', 'Split view') + '"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M12 4.5v15"/></svg><span>' + L('Ambele', 'Both') + '</span></button><button data-pane="notes" title="' + L('Doar notițele', 'Notes only') + '">' + I.pen + '<span>' + L('Notițe', 'Notes') + '</span></button></div>' +
+      '<button class="st-ib st-srch" id="stSearchTop" aria-label="' + L('Caută și cercetează', 'Search and research') + '" title="' + L('Caută: versete, cuvinte originale, dicționar, persoane, locuri, istorie, DEX', 'Search: verses, original words, dictionary, people, places, history') + '">' + I.search + '</button>' +
       '<button class="st-ib" id="stAddBib" title="' + L('Adaugă o Biblie (fereastră)', 'Add a Bible window') + '">' + I.bookplus + '</button>' +
       '<button class="st-ib" id="stTheme" title="' + L('Zi / Noapte', 'Day / Night') + '">' + (isDay() ? I.moon : I.sun) + '</button>' +
       '<button class="st-ib" id="stFeed" title="' + L('Biblia scroll', 'Scroll Bible') + '">' + I.scroll + '</button>' +
@@ -3156,7 +3167,7 @@ function openStudy(g) {
     '</div>' +
     '<div class="st-main">' +
       '<div class="st-bible"><div class="st-nav"><button class="st-ib" id="stPrev">‹</button><button class="st-book" id="stBook"></button><button class="st-ib" id="stNext">›</button><button class="st-ib st-play" id="stPlay" title="' + L('Ascultă capitolul', 'Listen to the chapter') + '">' + I.headphones + '</button><button class="st-ib" id="stFind" title="' + L('Caută', 'Search') + '">' + I.search + '</button></div>' +
-        '<div class="st-find hidden" id="stFindBox"><div class="st-fbar">' + I.search + '<input id="stQ" placeholder="' + L('Cuvânt, „Ioan 3:16” sau „G26”', 'Word, “John 3:16” or “G26”') + '" autocomplete="off" enterkeyhint="search"><button class="st-ib" id="stQx">' + I.close + '</button></div><div class="st-fres" id="stFres"></div></div>' +
+        '<div class="st-find hidden" id="stFindBox"><div class="st-fbar">' + I.search + '<input id="stQ" placeholder="' + L('Cuvânt, nume, loc, temă, „Ioan 3:16”, „G26”', 'Word, name, place, topic, “John 3:16”, “G26”') + '" autocomplete="off" enterkeyhint="search"><button class="st-ib" id="stQx">' + I.close + '</button></div><div class="st-fres" id="stFres"></div></div>' +
         '<div class="st-verses" id="stVerses"></div>' +
         '<div class="st-selbar hidden" id="stSelBar"><span id="stSelN"></span><button id="stSelClear">' + L('Anulează', 'Clear') + '</button><button class="pri" id="stSelAdd">' + I.plus + L('Adaugă în foaie', 'Add to sheet') + '</button></div>' +
       '</div>' +
@@ -3186,7 +3197,7 @@ function openStudy(g) {
   document.documentElement.classList.add('studying');
   try { A && A.allowRotate && A.allowRotate(true); } catch (e) {}
 }
-function closeStudy() { stFollowStop();
+function closeStudy() { setTimeout(pgUpd, 0); stFollowStop();
   stSave(true); STUDY.open = false; const el = $('#study'); if (el) el.remove();
   document.documentElement.classList.remove('studying');
   try { A && A.allowRotate && A.allowRotate(false); } catch (e) {}
@@ -3208,12 +3219,13 @@ function stBindTop() {
   $('#stPrev').onclick = () => stChapter(-1);
   $('#stNext').onclick = () => stChapter(1);
   $('#stBook').onclick = () => stPickBook();
-  $('#stFind').onclick = () => stToggleFind();
+  $('#stFind').onclick = () => stToggleFind(); $('#stSearchTop').onclick = () => stToggleFind(true);
   $('#stPlay').onclick = () => stPlayToggle(); stPlayUi();
   $('#stQx').onclick = () => stToggleFind(false);
   { let t = 0; const q = $('#stQ'); q.oninput = () => { clearTimeout(t); t = setTimeout(stRunFind, 250); }; q.onkeydown = e => { if (e.key === 'Enter') { clearTimeout(t); stRunFind(); q.blur(); } }; }
   $('#stFres').onclick = e => {
     if (STUDY.dragJustEnded) return;
+    const dp = e.target.closest('.sdp'); if (dp) { stDeepClick(dp); return; }
     const sr = e.target.closest('.sref'); if (sr) { stStrongPv(sr.dataset.s); return; }
     const x = e.target.closest('.sxr'); if (x) { stPreview(+x.dataset.g, +x.dataset.sp || 0, true); return; }
     const bk = e.target.closest('[data-fb]'); if (bk) { STUDY.g = G(+bk.dataset.fb, 0, 0); STUDY.sel = []; stToggleFind(false); stRenderBible(); }
@@ -3826,11 +3838,50 @@ function geoSvg(list, v, opt) {
   });
   return '<svg class="gm" viewBox="' + [x0, y0, W, y1 - y0].map(v => v.toFixed(1)).join(' ') + '" preserveAspectRatio="xMidYMid slice"><rect x="-9999" y="-9999" width="29999" height="29999" class="gm-sea"/><path class="gm-land" d="' + B.land + '"/>' + ter + '<path class="gm-lake" d="' + B.lake + '"/><path class="gm-riv" d="' + B.riv + '"/>' + tl + rt + rl + mk + lab + '</svg>';
 }
+/* place types and modern identifications (OpenBible) in Romanian */
+const GTYPE_RO = { room: 'încăpere', special: 'loc deosebit', mine: 'mine', 'district in settlement': 'cartier', 'mountain pass': 'trecătoare', 'natural area': 'zonă naturală', 'stone heap': 'movilă de pietre', 'mountain ridge': 'creastă de munte', cliff: 'stâncă abruptă', hall: 'sală', promontory: 'promontoriu' };
+const GTYPE_EN = { 'așezare': 'settlement', 'ținut': 'region', 'râu': 'river', 'apă': 'body of water', 'lanț muntos': 'mountain range', deal: 'hill', munte: 'mountain', altar: 'altar', 'insulă': 'island', vale: 'valley', neam: 'people group', 'fortăreață': 'fortress', 'poartă': 'gate', popas: 'campsite', 'construcție': 'structure', izvor: 'spring', iaz: 'pool', drum: 'road', 'câmp': 'field', 'fântână': 'well', 'grădină': 'garden', copac: 'tree', 'vale (uadi)': 'wadi', canal: 'canal', vad: 'ford', 'stâncă': 'rock', 'pădure': 'forest' };
+function gType(t) { return (t || '').split(',').map(x => UI_EN ? (GTYPE_EN[x] || x) : (GTYPE_RO[x] || x)).join(', '); }
+let GNM = null;
+function gNameRo(n) { if (!GNM) { GNM = {}; (window.GEO || []).forEach(p => { const k = p[1].replace(/\s+\d+$/, ''); if (!GNM[k]) GNM[k] = pShort(p[0]); if (!GNM[p[1]]) GNM[p[1]] = pShort(p[0]); }); }
+  n = n.trim(); return GNM[n] || GNM[n.replace(/\s+\d+$/, '')] || n.replace(/\s+\d+$/, ''); }
+function gToday(p) {
+  let t = p[6]; if (!t || t === p[1] || /^another name/.test(t)) return ''; if (UI_EN) return t.replace(/\s+\d+$/, '');
+  t = t.replace(/\s+\d+(?=$|\s|,)/g, '');
+  const N = gNameRo, D = { south: 'sud', north: 'nord', east: 'est', west: 'vest' }, sub = x => gToday([0, '', 0, 0, 0, 0, x]) || x, R = [
+    [/^within ([\d.,]+) (km|m) of (.+)$/, (m, a, u, x) => 'pe o rază de ' + a + ' ' + u + ' de ' + N(x)],
+    [/^region around (.+)$/, (m, x) => 'zona din jurul localității ' + N(x)],
+    [/^along (Wadi .+)$/, (m, x) => 'de-a lungul văii ' + x],
+    [/^road between (.+) and (.+)$/, (m, a, b) => 'drumul dintre ' + sub(a) + ' și ' + sub(b)],
+    [/^between (.+) and (.+)$/, (m, a, b) => 'între ' + N(a) + ' și ' + N(b)],
+    [/^in the region (south|north|east|west) of (.+)$/, (m, d, x) => 'în zona de la ' + D[d] + ' de ' + N(x)],
+    [/^in the region between (.+) and (.+)$/, (m, a, b) => 'în zona dintre ' + N(a) + ' și ' + N(b)],
+    [/^(south|north|east|west) of (?:the )?(.+)$/, (m, d, x) => 'la ' + D[d] + ' de ' + N(x)],
+    [/^in the hills of (.+)$/, (m, x) => 'în dealurile ' + N(x)],
+    [/^in the (Valley|Wilderness) of (.+)$/, (m, k, x) => 'în ' + (k === 'Valley' ? 'valea ' : 'pustiul ') + N(x)],
+    [/^in the (.+) Valley$/, (m, x) => 'în valea ' + x],
+    [/^in the Holy Place$/, () => 'în Locul Sfânt'],
+    [/^on (Mount .+)$/, (m, x) => 'pe ' + sub(x)],
+    [/^in (?:the )?(.+)$/, (m, x) => 'în ' + N(x)],
+    [/^Mount of Olives$/, () => 'Muntele Măslinilor'], [/^Mount (.+)$/, (m, x) => 'Muntele ' + N(x)],
+    [/^Sea of Galilee$/, () => 'Marea Galileii'], [/^Dead Sea$/, () => 'Marea Moartă'], [/^Mediterranean Sea$/, () => 'Marea Mediterană'], [/^Red Sea$/, () => 'Marea Roșie'],
+    [/^Gulf of (.+)$/, (m, x) => 'Golful ' + x], [/^(.+) River$/, (m, x) => 'râul ' + N(x)], [/^(.+) Valley$/, (m, x) => 'valea ' + N(x)],
+    [/^Valley of (.+)$/, (m, x) => 'valea ' + N(x)], [/^Wilderness of (.+)$/, (m, x) => 'pustiul ' + N(x)], [/^(.+) Desert$/, (m, x) => 'pustiul ' + N(x)],
+    [/^Pool of (.+)$/, (m, x) => 'scăldătoarea ' + N(x)], [/^(.+) Spring$/, (m, x) => 'izvorul ' + N(x)], [/^(.+) Plain$/, (m, x) => 'câmpia ' + N(x)],
+    [/^City of David$/, () => 'Cetatea lui David'], [/^Cave of the Patriarchs$/, () => 'Peștera Patriarhilor (Macpela)'], [/^Church of the Holy Sepulchre$/, () => 'Biserica Sfântului Mormânt'],
+    [/^Upper Egypt$/, () => 'Egiptul de Sus'], [/^Lower Egypt$/, () => 'Egiptul de Jos'], [/^Beyond the River$/, () => 'dincolo de râu (Eufrat)'],
+    [/^(.+) archaeological site in (.+)$/, (m, a, b) => 'situl arheologic ' + a + ' din ' + N(b)],
+    [/^intersection of (.+) and (.+)$/, (m, a, b) => 'întâlnirea dintre ' + sub(a) + ' și ' + sub(b)],
+    [/^Pelusiac branch of the Nile$/, () => 'brațul pelusiac al Nilului'],
+    [/^(.+) on the (.+)$/, (m, a, b) => N(a) + ' de pe ' + b], [/^(.+) in (.+)$/, (m, a, b) => N(a) + ' din ' + N(b)]];
+  let hit = false; for (const [re, f] of R) { const m = t.match(re); if (m) { t = f(...m); hit = true; break; } } if (!hit) t = N(t);
+  return /\b(South|North|East|West|the|of|and|near|around|within|road|region|Valley|River|Mount|Sea|Lake|Gulf|Pool|Spring|Wilderness|Desert|Plain|Upper|Lower|branch|site|Church|Cave|City|Gate|Tower|Hill|Island|Brook)\b/.test(t) ? '' : t;
+}
 function openMap(list, title, chap) {
   const l = stLang();
   const row = ([i, vs], k) => { const p = GEO[i]; const [cf, cc] = gConf(p[5]);
-    return '<div class="gm-it" data-gi="' + i + '"><div class="gm-ih"><span class="gm-no">' + (k + 1) + '</span><b>' + esc(p[0]) + '</b>' + (p[0] !== p[1] ? '<small> · ' + esc(p[1]) + '</small>' : '') + '<span class="gm-cf ' + cc + '">' + cf + '</span></div>' +
-      '<div class="gm-md">' + esc(p[4]) + (p[6] && p[6] !== p[1] && !/^another name/.test(p[6]) ? ' · ' + L('azi: ', 'today: ') + esc(p[6]) : '') + (p[7] ? ' · ' + L('există și alte identificări', 'other identifications exist') : '') + '</div>' +
+    return '<div class="gm-it" data-gi="' + i + '"><div class="gm-ih"><span class="gm-no">' + (k + 1) + '</span><b>' + esc(UI_EN ? p[1] : p[0]) + '</b>' + (UI_EN && p[0] !== p[1] ? '<small> · ' + esc(p[0]) + '</small>' : '') + '<span class="gm-cf ' + cc + '">' + cf + '</span></div>' +
+      '<div class="gm-md">' + esc(gType(p[4])) + (gToday(p) ? ' · ' + L('azi: ', 'today: ') + esc(gToday(p)) : '') + (p[7] ? ' · ' + L('există și alte identificări', 'other identifications exist') : '') + '</div>' +
       '<div class="cs-vs">' + vs.slice(0, 12).map(n => pRefBtn(n, l)).join('') + (p[9] ? '<a href="https://www.openbible.info/geo/ancient/' + p[9] + '" data-url>OpenBible ↗</a>' : '') + '</div></div>'; };
   const auto = chap ? routesFor(chap[0], chap[1], chap[2]) : {};
   const opt = { terr: !!S.mapTerr, routes: Object.keys(auto), part: Object.assign({}, auto) };
@@ -3993,8 +4044,8 @@ function openAtlas(focus) {
       const body = () => tab === 'v' ? '<div class="cs-vs at-vs">' + vs.slice(0, 80).map(n => pRefBtn(n, l)).join('') + (vs.length > 80 ? '<small> +' + (vs.length - 80) + '</small>' : '') + '</div>'
         : tab === 'p' ? (ppl.length ? '<div class="at-pp">' + ppl.map(([k, n]) => '<button class="pp-chip" data-ap="' + k + '">' + esc(pShort(UI_EN ? (PEOPLE[k].e || PEOPLE[k].n) : PEOPLE[k].n)) + ' <small>' + n + '</small></button>').join('') + '</div><p class="cs-note">' + L('Persoane pomenite în aceleași versete cu locul (numărul = de câte ori) și cele legate de loc în baza de persoane.', 'People named in the same verses as the place (number = how often) and those linked to it in the people database.') + '</p>' : '<p class="cs-note">' + L('Nicio persoană legată de acest loc.', 'No people linked to this place.') + '</p>')
         : (rts.length ? rts.map(R => '<button class="at-rt" data-ar="' + R[0] + '" style="border-color:' + R[2] + '"><b><i style="background:' + R[2] + '"></i>' + esc(R[1]) + '</b><small>' + esc(R[6].map(s2 => pShort(s2[0])).join(' → ')) + '</small></button>').join('') : '<p class="cs-note">' + L('Nicio călătorie din Biblie nu trece pe aici.', 'No biblical journey passes here.') + '</p>');
-      const draw = () => { pan.innerHTML = '<div class="at-h"><b>' + esc(atName(i)) + '</b>' + (p[0] !== p[1] ? '<small> · ' + esc(UI_EN ? p[0] : p[1]) + '</small>' : '') + '<span class="gm-cf ' + cc + '">' + cf + '</span><button class="at-x" aria-label="×">×</button></div>' +
-        '<div class="gm-md">' + esc(p[4]) + (p[6] && p[6] !== p[1] && !/^another name/.test(p[6]) ? ' · ' + L('azi: ', 'today: ') + esc(p[6]) : '') + (p[7] ? ' · ' + L('există și alte identificări', 'other identifications exist') : '') + (p[9] ? ' · <a href="https://www.openbible.info/geo/ancient/' + p[9] + '" data-url>OpenBible ↗</a>' : '') + '</div>' +
+      const draw = () => { pan.innerHTML = '<div class="at-h"><b>' + esc(atName(i)) + '</b>' + (UI_EN && p[0] !== p[1] ? '<small> · ' + esc(p[0]) + '</small>' : '') + '<span class="gm-cf ' + cc + '">' + cf + '</span><button class="at-x" aria-label="×">×</button></div>' +
+        '<div class="gm-md">' + esc(gType(p[4])) + (gToday(p) ? ' · ' + L('azi: ', 'today: ') + esc(gToday(p)) : '') + (p[7] ? ' · ' + L('există și alte identificări', 'other identifications exist') : '') + (p[9] ? ' · <a href="https://www.openbible.info/geo/ancient/' + p[9] + '" data-url>OpenBible ↗</a>' : '') + '</div>' +
         '<div class="at-tabs"><button data-at="v"' + (tab === 'v' ? ' class="on"' : '') + '>📖 ' + L('Versete', 'Verses') + ' · ' + vs.length + '</button><button data-at="p"' + (tab === 'p' ? ' class="on"' : '') + '>👥 ' + L('Oameni', 'People') + ' · ' + ppl.length + '</button><button data-at="r"' + (tab === 'r' ? ' class="on"' : '') + '>🧭 ' + L('Călătorii', 'Journeys') + ' · ' + rts.length + '</button></div><div class="at-body">' + body() + '</div>';
         bindUrls(pan); pan.querySelector('.at-x').onclick = () => { mk[i].setStyle({ fillColor: AT_COL[atCat(p[4])], radius: atR(vs.length), weight: 1 }); AT.sel = null; rl.clearLayers(); labels(); idle(); };
         pan.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { tab = b.dataset.at; draw(); }); };
@@ -4295,6 +4346,7 @@ function stRenderBible() {
     const ac = e.target.closest('[data-va]'); if (ac) {
       e.stopPropagation(); const g = +ac.dataset.g, k = ac.dataset.va, bar = ac.closest('.sva'); hap(0);
       if (k === 'd') { const old = bar.querySelector('.dexw'); if (old) { old.remove(); return; } const ws = [...new Set((txt(g, 'ro').match(/[\p{L}\-]{3,}/gu) || []).map(dexWord))]; const d = document.createElement('div'); d.className = 'dexw'; d.innerHTML = '<div class="hint">' + L('Alege cuvântul:', 'Pick the word:') + '</div>' + ws.map(w => '<button class="chip" data-dexw="' + esc(w) + '">' + esc(w) + '</button>').join(''); d.querySelectorAll('[data-dexw]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openDex(b.dataset.dexw); }); bar.appendChild(d); return; }
+      if (k === 'o') { stOrig(g); return; }
       if (k === 'w') stWords(g, bar); else if (k === 'x') stXrefs(g, bar); else if (k === 'p') stPeople(g, bar); else if (k === 'm') { const rv = ref(g); openMap(placesInVerse(g), L('Locuri · ', 'Places · ') + label(g, l), [rv.b, rv.c, pEncG(g)]); }
       else { stInsert({ type: 'v', gs: STUDY.sel.includes(g) && STUDY.sel.length > 1 ? STUDY.sel.slice() : [g] }); STUDY.sel = []; stMarkSel(); stShowBar(null); }
       return;
@@ -4306,11 +4358,25 @@ function stRenderBible() {
   };
   S.studyG = STUDY.g; persist(); stMarkSel();
 }
+/* study: the verse in the original language, word by word, with the Romanian (Cornilescu) meaning under each word */
+function stOrig(g) {
+  const l = stLang(), heb = !isNT(g);
+  const h = '<p class="vt" style="margin:0 0 10px">' + esc(txt(g, l)) + '</p>' +
+    '<div class="sec">' + (heb ? L('Ebraică', 'Hebrew') : L('Greacă', 'Greek')) + L(' · cuvânt cu cuvânt', ' · word by word') + '</div>' +
+    '<div class="il" data-ilg="' + g + '"' + (heb ? ' dir="rtl"' : '') + '><div class="il-ld">' + L('Se încarcă textul original…', 'Loading the original text…') + '</div></div>' +
+    '<p class="cs-note">' + L('Rândul 1: textul original · rândul 2: pronunția · rândul 3: sensul în română. Atinge un cuvânt pentru explicația completă (Strong, lexicon, unde mai apare).', 'Row 1: original text · row 2: pronunciation · row 3: meaning. Tap a word for the full entry.') + '</p>' +
+    '<button class="btn ghost" id="soWords">🔤 ' + L('Lista cuvintelor cu definiții', 'Word list with definitions') + '</button>';
+  openSheet(label(g, l) + ' · ' + L('original', 'original'), h, body => {
+    ilFill(body.querySelector('.il'), g);
+    body.querySelector('.il').addEventListener('click', e => { const w = e.target.closest('[data-ils]'); if (w && w.dataset.ils) openWord(w.dataset.ils, true, g); });
+    body.querySelector('#soWords').onclick = () => openExplore(g);
+  });
+}
 function stShowBar(row) {
   const box = $('#stVerses'); box.querySelectorAll('.sva,.sws,.sxs').forEach(x => x.remove());
   if (!row) return; const g = +row.dataset.g, nx = xrefs(g).length;
   const bar = document.createElement('div'); bar.className = 'sva';
-  bar.innerHTML = '<button data-va="w" data-g="' + g + '"><b>' + (isNT(g) ? 'Αα' : 'אב') + '</b>' + L('Original', 'Original') + '</button>' +
+  bar.innerHTML = '<button data-va="o" data-g="' + g + '"><b>' + (isNT(g) ? 'Αα' : 'אב') + '</b>' + L('Text original + traducere', 'Original + translation') + '</button>' + '<button data-va="w" data-g="' + g + '"><b>🔤</b>' + L('Cuvinte', 'Words') + '</button>' +
     (nx ? '<button data-va="x" data-g="' + g + '">' + I.link + L('Trimiteri', 'Cross-refs') + ' <small>' + nx + '</small></button>' : '') +
     (window.GEO && placesInVerse(g).length ? '<button data-va="m" data-g="' + g + '"><b>📍</b>' + L('Hartă', 'Map') + ' <small>' + placesInVerse(g).length + '</small></button>' : '') +
     (window.PEOPLE && peopleInVerse(g).length ? '<button data-va="p" data-g="' + g + '"><b>👤</b>' + L('Persoane', 'People') + ' <small>' + peopleInVerse(g).length + '</small></button>' : '') +
@@ -4387,7 +4453,7 @@ function stStrongPv(code, g) {
     const k = b.dataset.pv; stClosePv();
     if (k === 'add') stInsert({ type: 'w', code, g });
     else if (k === 'more') openWord(code, false, g);
-    else if (k === 'copy') stCopy(e[0] + ' (' + e[1] + ', ' + code + ') — ' + def + (e[4] ? '\nKJV: ' + e[4] : ''));
+    else if (k === 'copy') stCopy(e[0] + ' (' + e[1] + ', ' + code + ') — ' + def + (e[4] && UI_EN ? '\nKJV: ' + e[4] : ''));
   };
 }
 function stAddFloat(g0) {
@@ -4443,6 +4509,27 @@ function stToggleFind(on) {
   box.classList.toggle('hidden', !show); $('#stVerses').classList.toggle('hidden', show);
   if (show) { if (stView() === 'notes') stSetPane('bible', true); setTimeout(() => $('#stQ').focus(), 50); } else $('#stQ').blur();
 }
+/* deep search in study mode: original words, Bible dictionary, topics, people, places, historical context, timeline, DEX */
+function stDeep(s, nq) {
+  const sec = (t, n, h) => '<div class="sec">' + t + (n ? ' · ' + n : '') + '</div><div class="sdeep">' + h + '</div>', W = [], need = [];
+  if (nq.length < 3) return '';
+  if (window.LEX_H) { const hit = []; const scan = (arr, p) => { for (const n of Object.keys(arr)) { if (hit.length >= 14) break; const e = arr[n]; if (!e) continue; const code = p + n, d = norm(roDef(code) || shortDef(e, code) || ''); if (new RegExp('(^|[^a-z])' + nq.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|ul|ului|ii|ile|e|a|ă|$)').test(d.split(/[;.]/).slice(0, 2).join(';'))) hit.push(code); } }; scan(LEX_G, 'G'); scan(LEX_H, 'H'); if (hit.length < 6) { const tr = (arr, p) => { for (const n of Object.keys(arr)) { if (hit.length >= 14) break; const e = arr[n]; if (e && norm(e[1] || '').startsWith(nq) && hit.indexOf(p + n) < 0) hit.push(p + n); } }; tr(LEX_H, 'H'); tr(LEX_G, 'G'); }
+    if (hit.length) W.push(sec(L('Cuvinte originale', 'Original words'), hit.length, hit.map(c => { const e = lexEntry(c) || []; return '<button class="sdp" data-dk="w" data-v="' + c + '"><b class="' + (c[0] === 'H' ? 'heb' : 'grk') + '">' + esc(e[0] || '') + '</b> <i>' + esc(e[1] || '') + '</i> <small>' + c + ' · ' + esc((shortDef(e, c) || '').slice(0, 60)) + '</small></button>'; }).join(''))); } else need.push(loadLex);
+  if (window.DICT_E) { const keys = Object.keys(DICT_E).concat(Object.keys(DICT_H).filter(k => !DICT_E[k])), hit = keys.filter(k => dNorm(dTitle(k)).startsWith(nq) || dNorm(k).startsWith(nq)).concat(keys.filter(k => !dNorm(dTitle(k)).startsWith(nq) && dNorm(dTitle(k)).includes(nq))).slice(0, 10);
+    if (hit.length) W.push(sec(L('Dicționar biblic', 'Bible dictionary'), '', hit.map(k => '<button class="sdp" data-dk="d" data-v="' + esc(k) + '"><b>' + esc(dTitle(k)) + '</b> <small>' + esc((dMean(k) || '').slice(0, 50)) + '</small></button>').join(''))); } else need.push(loadDict);
+  if (window.NAVE) { const hit = Object.keys(NAVE).filter(k => dNorm(nvName(k)).includes(nq)).slice(0, 8);
+    if (hit.length) W.push(sec(L('Teme biblice (Nave)', 'Topics (Nave)'), '', hit.map(k => '<button class="sdp" data-dk="n" data-v="' + esc(k) + '"><b>' + esc(nvName(k)) + '</b> <small>' + NAVE[k].length + L(' trimiteri', ' refs') + '</small></button>').join(''))); } else need.push(loadNave);
+  if (window.PEOPLE) { const hit = PEOPLE.map((p, i) => [p, i]).filter(([p]) => norm(pShort(UI_EN ? (p.e || p.n) : p.n)).startsWith(nq)).sort((a, b) => b[0].c - a[0].c).slice(0, 8);
+    if (hit.length) W.push(sec(L('Persoane', 'People'), '', hit.map(([p, i]) => '<button class="sdp" data-dk="p" data-v="' + i + '"><b>👤 ' + esc(UI_EN ? (p.e || p.n) : p.n) + '</b> <small>' + (p.c || 0) + L(' mențiuni', ' mentions') + '</small></button>').join(''))); } else need.push(loadPeople);
+  if (window.GEO) { const hit = GEO.map((p, i) => [p, i]).filter(([p]) => norm(UI_EN ? p[1] : p[0]).startsWith(nq)).slice(0, 8);
+    if (hit.length) W.push(sec(L('Locuri', 'Places'), '', hit.map(([p, i]) => '<button class="sdp" data-dk="g" data-v="' + i + '"><b>📍 ' + esc(UI_EN ? p[1] : p[0]) + '</b> <small>' + esc(gType(p[4])) + '</small></button>').join(''))); } else need.push(loadGeo);
+  { const cx = (window.CTX || []).filter(x => norm(x.t || '').includes(nq)).slice(0, 6), ch = window.CHRON ? CHRON.it.filter(x => norm(x[UI_EN ? 1 : 0] || x[0]).includes(nq)).slice(0, 8) : [];
+    if (!window.CHRON) need.push(loadChron);
+    if (cx.length || ch.length) W.push(sec(L('Istorie și context', 'History and context'), '', cx.map(x => '<button class="sdp" data-dk="c" data-v="' + esc(x.id) + '"><b>🏛 ' + esc(x.t) + '</b></button>').join('') + ch.map(x => '<button class="sdp" data-dk="t" data-v="' + x[2] + '"><b>🕰 ' + esc(UI_EN ? (x[1] || x[0]) : x[0]) + '</b> <small>' + esc(ftYr(x[2])) + '</small></button>').join(''))); }
+  if (!UI_EN && /^[\p{L}\-]{3,}$/u.test(s)) W.push(sec('DEX', '', '<button class="sdp" data-dk="x" data-v="' + esc(s.toLowerCase()) + '"><b>📖 ' + L('Caută „', 'Look up “') + esc(s) + L('” în DEX (dexonline.ro)', '” in DEX') + '</b> <small>' + L('necesită internet', 'needs internet') + '</small></button>'));
+  if (need.length) { let k = need.length; need.forEach(f => f(() => { if (--k === 0 && $('#stQ') && norm($('#stQ').value.trim()) === nq) stRunFind(); })); }
+  return W.join('');
+}
 function stRunFind() {
   const s = $('#stQ').value.trim(), res = $('#stFres'), l = stLang();
   if (s.length < 2) { res.innerHTML = ''; return; }
@@ -4452,11 +4539,15 @@ function stRunFind() {
   const nq = norm(s); const bm = []; for (let b = 0; b < NB; b++) if (norm(BK.ro[b]).startsWith(nq) || norm(BK.en[b]).startsWith(nq)) bm.push(b);
   if (bm.length) out += '<div class="sec">' + L('Cărți', 'Books') + '</div><div class="sxl">' + bm.slice(0, 12).map(b => '<button class="sxr" data-fb="' + b + '">' + (false ? '<i class="bk-ic" style="--bc:' + ((window.BOOK_SECT_COLOR || {})[BOOK_INFO[b][1]] || '#888') + '">' + bIcon(b, 16) + '</i> ' : '') + esc(BK[l][b]) + '</button>').join('') + '</div>';
   const rg = parseRef(s); if (rg != null) out += '<div class="sec">' + L('Referință', 'Reference') + '</div>' + stFRow(rg, l, '');
+  if (!sm) out += stDeep(s, nq);
   const arr = normAll(l), hits = []; if (nq.length >= 2) for (let i = 0; i < TOTAL && hits.length < 150; i++) if (arr[i].includes(nq)) hits.push(i);
   if (!sm) out += '<div class="sec">' + (hits.length >= 150 ? '150+' : hits.length) + L(' rezultate', ' results') + '</div>' + (hits.length ? hits.map(g => stFRow(g, l, nq)).join('') : '<p class="st-hint">' + L('Niciun rezultat.', 'No results.') + '</p>');
   out += '<p class="st-hint">' + L('Atinge = vezi versetul · ține apăsat = mergi la el · trage = în foaie', 'Tap = preview · hold = go there · drag = to sheet') + '</p>';
   res.innerHTML = out; res.scrollTop = 0;
 }
+function stDeepClick(b) { const k = b.dataset.dk, v = b.dataset.v;
+  if (k === 'w') stStrongPv(v); else if (k === 'd') { DICT_E[v] ? openDict(v) : openDict(v); } else if (k === 'n') openNave(v); else if (k === 'p') openPerson(+v);
+  else if (k === 'g') openAtlas(+v); else if (k === 'c') openCtx(v); else if (k === 't') openChron(+v); else if (k === 'x') openDex(v); }
 function stFRow(g, l, nq) {
   const raw = txt(g, l); let t = esc(raw.length > 160 ? raw.slice(0, 160) + '…' : raw);
   if (nq && nq.length >= 2) { const n = norm(raw), p = n.indexOf(nq); if (p >= 0 && p < 160) t = esc(raw.slice(0, p)) + '<mark>' + esc(raw.slice(p, p + nq.length)) + '</mark>' + esc(raw.slice(p + nq.length, 160)) + (raw.length > 160 ? '…' : ''); }
@@ -4506,11 +4597,12 @@ function stWords(g, row) {
   const open = row.nextElementSibling && row.nextElementSibling.classList.contains('sws');
   $('#stVerses').querySelectorAll('.sws,.sxs').forEach(x => x.remove());
   if (open) return;
-  const seen = {}; const ws = origWords(g).filter(w => !seen[w.s] && (seen[w.s] = 1));
+  if (!UI_EN && !window.RO_AL) { loadAlign(() => stWords(g, row)); return; }
+  const seen = {}; const ws = origWords(g).filter(w => !seen[w.s] && (seen[w.s] = 1)), rn = UI_EN ? {} : roNames(g);
   const box = document.createElement('div'); box.className = 'sws';
   box.innerHTML = '<div class="sws-h">' + L('Atinge = explicația completă · trage = în foaie', 'Tap = full entry · drag = to sheet') + '</div>' + ws.map(w => {
     const e = lexEntry(w.s) || ['', '', '', '', '']; const def = (meaning(w.s, e) || '').replace(/\s+/g, ' ');
-    return '<div class="swr" data-s="' + w.s + '" data-g="' + g + '"><b class="' + (w.s[0] === 'H' ? 'heb' : 'grk') + '">' + esc(e[0]) + '</b> <i>' + esc(e[1]) + '</i> <span class="swe">' + esc(w.en) + '</span><p>' + sLink(def.slice(0, 150)) + (def.length > 150 ? '…' : '') + '</p></div>';
+    return '<div class="swr" data-s="' + w.s + '" data-g="' + g + '"><b class="' + (w.s[0] === 'H' ? 'heb' : 'grk') + '">' + esc(e[0]) + '</b> <i>' + esc(e[1]) + '</i> <span class="swe">' + esc(UI_EN ? w.en : (rn[w.s] || '')) + '</span><p>' + sLink(def.slice(0, 150)) + (def.length > 150 ? '…' : '') + '</p></div>';
   }).join('');
   row.after(box);
 }
@@ -4854,6 +4946,9 @@ if (WEB && IOS && !STANDALONE && !S.instHint) { S.instHint = 1; persist(); setTi
 try { const tt = $('#toast'); tt && tt.setAttribute('role', 'status'); tt && tt.setAttribute('aria-live', 'polite'); const sh = $('#sheet'); sh && (sh.setAttribute('role', 'dialog'), sh.setAttribute('aria-modal', 'true')); const bs = $('#btnSearch'); bs && bs.setAttribute('aria-label', L('Caută', 'Search')); const bu = $('#btnUiLang'); bu && bu.setAttribute('aria-label', L('Schimbă limba aplicației', 'Switch app language')); document.querySelectorAll('#sheet .x, #scrim').forEach(x => x.setAttribute('aria-hidden', 'true')); } catch (e) {}
 try { if (!S.tour && !S.total && !(S.days && Object.keys(S.days).length > 1)) setTimeout(() => openWelcome(), 1200); else { if (!S.tour) { S.tour = 1; persist(); } setTimeout(wordHint, 3500); } } catch (e) {}
 try { const wm = document.createElement('div'); wm.id = 'verWm'; wm.textContent = 'V' + APP_VER; document.body.appendChild(wm); } catch (e) {}
+/* the version mark is shown only over the feed, never over full pages where it could cover text */
+function pgUpd() { try { document.documentElement.classList.toggle('pgfull', !!document.querySelector('#chron,#atlas,#gcPage,#ctxOv') || (STUDY.open && !!$('#study')) || !$('#sheet').classList.contains('hidden') || !$('#drawer').classList.contains('hidden')); } catch (e) {} }
+try { const upd = pgUpd; new MutationObserver(upd).observe(document.body, { childList: true, subtree: false, attributes: true, attributeFilter: ['class'] }); new MutationObserver(upd).observe($('#sheet'), { attributes: true, attributeFilter: ['class'] }); new MutationObserver(upd).observe($('#drawer'), { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
 if (S.onv) { delete S.onv; persist(); }
 ['ro', 'en'].forEach(l => { const v = (S.ver || {})[l]; if (v && VVAR[v]) loadVer(v, () => refresh()); });
 setInterval(() => { if (S.skyMode === 'real' && /^(mount|ocean)$/.test(bgStyle())) refresh(); }, 6e5);
