@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.66';
+const APP_VER = '9.67';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -4150,10 +4150,14 @@ function openHarmSec(n) {
     body.querySelectorAll('.hm-c p[data-g]').forEach(p => p.onclick = () => { if (STUDY.open) { closeSheet(); stNavTo(+p.dataset.g); } });
   }, true);
 }
-/* commentaries (public domain, English for now) */
+/* commentaries (public domain; Romanian translations in cm/{id}_{b}_ro.js where available) */
 const CMTS = [['scofield', 'Scofield Reference Notes (1917)', 'Scofield'], ['fbmeyer', 'F. B. Meyer — Through the Bible Day by Day', 'Meyer'], ['gaebelein', 'Gaebelein — The Annotated Bible', 'Gaebelein']];
 const cmtLoad = {};
-function loadCmt(id, b, cb) { const k = id + ':' + b; if (window.CMT && CMT[k]) { cb(); return; } if (cmtLoad[k]) { cmtLoad[k].push(cb); return; } cmtLoad[k] = [cb]; const s = document.createElement('script'); s.src = 'cm/' + id + '_' + b + '.js'; const done = () => { const c = cmtLoad[k]; delete cmtLoad[k]; c.forEach(f => f()); }; s.onload = done; s.onerror = done; document.head.appendChild(s); }
+function loadCmt(id, b, cb) { const k = id + ':' + b; if (window.CMT && CMT[k]) { cb(); return; } if (cmtLoad[k]) { cmtLoad[k].push(cb); return; } cmtLoad[k] = [cb]; let n = 2; const done = () => { if (--n) return; const c = cmtLoad[k]; delete cmtLoad[k]; c.forEach(f => f()); };
+  ['', '_ro'].forEach(x => { const s = document.createElement('script'); s.src = 'cm/' + id + '_' + b + x + '.js'; s.onload = done; s.onerror = done; document.head.appendChild(s); }); }
+/* Romanian translation of a commentary row, keyed by row index; null when not translated yet */
+function cmtRo(id, b, x) { const T = window.CMT_RO && CMT_RO[id + ':' + b], rows = window.CMT && CMT[id + ':' + b]; if (!T || !rows) return null; const t = T[rows.indexOf(x)]; return t == null ? null : t; }
+function cmtTx(id, b, x) { const ro = UI_EN ? null : cmtRo(id, b, x); return ro != null && !S.cmEn ? ro : x[2]; }
 function cmtFor(id, g) { const r = ref(g), rows = (window.CMT && CMT[id + ':' + r.b]) || []; const ch = rows.filter(x => x[0] === r.c + 1);
   const exact = ch.filter(x => x[1] === r.v + 1); if (exact.length) return { rows: exact, kind: 'v' };
   const prev = ch.filter(x => x[1] > 0 && x[1] <= r.v + 1); if (prev.length && id !== 'scofield') return { rows: [prev[prev.length - 1]], kind: 'p' };
@@ -4165,10 +4169,11 @@ function openComment(g, which, push) {
     const have = CMTS.filter(([id]) => cmtFor(id, g).rows.length); let cur = which && have.some(x => x[0] === which) ? which : (have[0] || CMTS[0])[0];
     const draw = body => { const c = cmtFor(cur, g), nm = CMTS.find(x => x[0] === cur);
       body.querySelector('#cmTabs').innerHTML = CMTS.map(([id, , ab]) => { const n = cmtFor(id, g).rows.length; return '<button data-cm="' + id + '"' + (id === cur ? ' class="on"' : '') + (n ? '' : ' disabled') + '>' + ab + '</button>'; }).join('');
-      body.querySelector('#cmBody').innerHTML = (c.rows.length ? (c.kind === 'p' ? '<p class="hint">' + L('Comentariul pasajului care cuprinde versetul:', 'Comment on the passage that includes the verse:') + '</p>' : c.kind === 'c' ? '<p class="hint">' + L('Introducerea capitolului:', 'Chapter introduction:') + '</p>' : '') + c.rows.map(x => '<div class="cm-e">' + (x[1] ? '<b class="cm-v">' + esc(BK[l][r.b] + ' ' + x[0] + ':' + x[1]) + '</b>' : '') + cmtHtml(x[2]) + '</div>').join('') : '<div class="empty">' + L('Niciun comentariu pentru acest verset.', 'No comment on this verse.') + '</div>') +
-        '<p class="cs-note">' + esc(nm[1]) + ' · ' + L('domeniu public · text original în engleză, traducerea în română urmează', 'public domain') + '</p>' + (STUDY.open && c.rows.length ? '<button class="btn ghost" id="cmPut">' + I.plus + ' ' + L('Pune comentariul în foaie', 'Put the comment in the sheet') + '</button>' : '');
+      body.querySelector('#cmBody').innerHTML = (c.rows.length ? (c.kind === 'p' ? '<p class="hint">' + L('Comentariul pasajului care cuprinde versetul:', 'Comment on the passage that includes the verse:') + '</p>' : c.kind === 'c' ? '<p class="hint">' + L('Introducerea capitolului:', 'Chapter introduction:') + '</p>' : '') + c.rows.map(x => '<div class="cm-e">' + (x[1] ? '<b class="cm-v">' + esc(BK[l][r.b] + ' ' + x[0] + ':' + x[1]) + '</b>' : '') + cmtHtml(cmtTx(cur, r.b, x)) + '</div>').join('') : '<div class="empty">' + L('Niciun comentariu pentru acest verset.', 'No comment on this verse.') + '</div>') +
+        (() => { const tr = !UI_EN && c.rows.length && c.rows.every(x => cmtRo(cur, r.b, x) != null); return '<p class="cs-note">' + esc(nm[1]) + ' · ' + (UI_EN ? 'public domain' : tr ? (S.cmEn ? 'domeniu public · text original în engleză' : 'domeniu public · tradus în română') : 'domeniu public · text original în engleză, traducerea în română urmează') + '</p>' + (tr ? '<button class="btn ghost" id="cmLang">' + (S.cmEn ? 'Arată traducerea în română' : 'Arată originalul în engleză') + '</button> ' : ''); })() + (STUDY.open && c.rows.length ? '<button class="btn ghost" id="cmPut">' + I.plus + ' ' + L('Pune comentariul în foaie', 'Put the comment in the sheet') + '</button>' : '');
       body.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { cur = b.dataset.cm; draw(body); });
-      const p = body.querySelector('#cmPut'); if (p) p.onclick = () => { closeSheet(); stInsert({ type: 't', h: '<p><b>' + esc(nm[2] + ' · ' + label(g, l)) + '</b></p>' + c.rows.map(x => cmtHtml(x[2])).join('') }); };
+      const lg = body.querySelector('#cmLang'); if (lg) lg.onclick = () => { S.cmEn = !S.cmEn; persist(); draw(body); };
+      const p = body.querySelector('#cmPut'); if (p) p.onclick = () => { closeSheet(); stInsert({ type: 't', h: '<p><b>' + esc(nm[2] + ' · ' + label(g, l)) + '</b></p>' + c.rows.map(x => cmtHtml(cmtTx(cur, r.b, x))).join('') }); };
     };
     openSheet(L('Comentarii', 'Commentaries') + ' · ' + label(g, l), '<div class="cm-tabs" id="cmTabs"></div><div id="cmBody"></div>', body => draw(body), push);
   }));
