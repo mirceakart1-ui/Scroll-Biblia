@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.69';
+const APP_VER = '9.70';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -4242,15 +4242,17 @@ function cmtTx(id, b, x) { const ro = UI_EN ? null : cmtRo(id, b, x); return ro 
 function cmtFor(id, g) { const r = ref(g), rows = (window.CMT && CMT[id + ':' + r.b]) || []; const ch = rows.filter(x => x[0] === r.c + 1);
   const exact = ch.filter(x => x[1] === r.v + 1); if (exact.length) return { rows: exact, kind: 'v' };
   const prev = ch.filter(x => x[1] > 0 && x[1] <= r.v + 1); if (prev.length && id !== 'scofield') return { rows: [prev[prev.length - 1]], kind: 'p' };
-  return { rows: ch.filter(x => x[1] === 0), kind: 'c' }; }
+  const intro = ch.filter(x => x[1] === 0); if (intro.length) return { rows: intro, kind: 'c' };
+  if (id === 'scofield') { const notes = ch.filter(x => x[1] > 0); if (notes.length) return { rows: notes, kind: 's' }; const bi = rows.filter(x => x[1] === 0); if (bi.length) return { rows: bi, kind: 'b' }; }
+  return { rows: [], kind: 'c' }; }
 function cmtHtml(t) { return t.split(/\n{2,}/).map(p => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join(''); }
 function openComment(g, which, push) {
   const r = ref(g), l = stLang(); let left = CMTS.length;
   CMTS.forEach(([id]) => loadCmt(id, r.b, () => { if (--left) return;
-    const have = CMTS.filter(([id]) => cmtFor(id, g).rows.length); let cur = which && have.some(x => x[0] === which) ? which : (have[0] || CMTS[0])[0];
+    const have = CMTS.filter(([id]) => cmtFor(id, g).rows.length); const exact = have.filter(([id]) => cmtFor(id, g).kind === 'v'); let cur = which && have.some(x => x[0] === which) ? which : (exact[0] || have[0] || CMTS[0])[0];
     const draw = body => { const c = cmtFor(cur, g), nm = CMTS.find(x => x[0] === cur);
       body.querySelector('#cmTabs').innerHTML = CMTS.map(([id, , ab]) => { const n = cmtFor(id, g).rows.length; return '<button data-cm="' + id + '"' + (id === cur ? ' class="on"' : '') + (n ? '' : ' disabled') + '>' + ab + '</button>'; }).join('');
-      body.querySelector('#cmBody').innerHTML = (c.rows.length ? (c.kind === 'p' ? '<p class="hint">' + L('Comentariul pasajului care cuprinde versetul:', 'Comment on the passage that includes the verse:') + '</p>' : c.kind === 'c' ? '<p class="hint">' + L('Introducerea capitolului:', 'Chapter introduction:') + '</p>' : '') + c.rows.map(x => '<div class="cm-e">' + (x[1] ? '<b class="cm-v">' + esc(BK[l][r.b] + ' ' + x[0] + ':' + x[1]) + '</b>' : '') + cmtHtml(cmtTx(cur, r.b, x)) + '</div>').join('') : '<div class="empty">' + L('Niciun comentariu pentru acest verset.', 'No comment on this verse.') + '</div>') +
+      body.querySelector('#cmBody').innerHTML = (c.rows.length ? (c.kind === 'p' ? '<p class="hint">' + L('Comentariul pasajului care cuprinde versetul:', 'Comment on the passage that includes the verse:') + '</p>' : c.kind === 'c' ? '<p class="hint">' + L('Introducerea capitolului:', 'Chapter introduction:') + '</p>' : c.kind === 's' ? '<p class="hint">' + L('Versetul nu are notă Scofield; iată notele din acest capitol:', 'No Scofield note on this verse; here are the notes in this chapter:') + '</p>' : c.kind === 'b' ? '<p class="hint">' + L('Introducerea cărții (capitolul nu are note Scofield):', 'Book introduction (no Scofield notes in this chapter):') + '</p>' : '') + c.rows.map(x => '<div class="cm-e">' + (x[1] ? '<b class="cm-v">' + esc(BK[l][r.b] + ' ' + x[0] + ':' + x[1]) + '</b>' : '') + cmtHtml(cmtTx(cur, r.b, x)) + '</div>').join('') : '<div class="empty">' + L('Niciun comentariu pentru acest verset.', 'No comment on this verse.') + '</div>') +
         (() => { const tr = !UI_EN && c.rows.length && c.rows.every(x => cmtRo(cur, r.b, x) != null); return '<p class="cs-note">' + esc(nm[1]) + ' · ' + (UI_EN ? 'public domain' : tr ? (S.cmEn ? 'domeniu public · text original în engleză' : 'domeniu public · tradus în română') : 'domeniu public · text original în engleză, traducerea în română urmează') + '</p>' + (tr ? '<button class="btn ghost" id="cmLang">' + (S.cmEn ? 'Arată traducerea în română' : 'Arată originalul în engleză') + '</button> ' : ''); })() + (STUDY.open && c.rows.length ? '<button class="btn ghost" id="cmPut">' + I.plus + ' ' + L('Pune comentariul în foaie', 'Put the comment in the sheet') + '</button>' : '');
       body.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { cur = b.dataset.cm; draw(body); });
       const lg = body.querySelector('#cmLang'); if (lg) lg.onclick = () => { S.cmEn = !S.cmEn; persist(); draw(body); };
