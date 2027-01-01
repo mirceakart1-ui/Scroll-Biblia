@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const APP_VER = '9.68';
+const APP_VER = '9.69';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const A = window.Android || null;
@@ -488,7 +488,69 @@ function sleepScreen(on) {
   ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(ev => document.addEventListener(ev, poke, { passive: true, capture: true }));
   window.__awakePoke = poke; poke();
 })();
-window.onLaunch = what => { if (what === 'sleep') openSleep(); else if (what === 'read') { closeSheet(); setMode('read'); } };
+window.onLaunch = what => { if (what === 'armor') { openArmor(); return; } if (what === 'sleep') openSleep(); else if (what === 'read') { closeSheet(); setMode('read'); } };
+
+/* ---------- The armor of God (Ephesians 6:10-18): daily check-in, 3-second hold, streak, Android notification ---------- */
+const ARM_IC = '<svg viewBox="0 0 24 24"><path d="M12 2.6l7.4 2.6v6.1c0 4.8-3.2 8.6-7.4 10.1-4.2-1.5-7.4-5.3-7.4-10.1V5.2z"/><path d="M12 7v9M8.8 10.2h6.4"/></svg>';
+const ARM_PIECES = [
+  [13, '🎗️', ['Mijlocul încins cu adevărul', 'The belt of truth']],
+  [13, '🛡️', ['Platoșa neprihănirii', 'The breastplate of righteousness']],
+  [14, '👣', ['Picioarele încălțate cu râvna Evangheliei păcii', 'Feet shod with the gospel of peace']],
+  [15, '🔰', ['Scutul credinței', 'The shield of faith']],
+  [16, '⛑️', ['Coiful mântuirii', 'The helmet of salvation']],
+  [16, '⚔️', ['Sabia Duhului – Cuvântul lui Dumnezeu', 'The sword of the Spirit – the word of God']],
+  [17, '🙏', ['Rugăciunea, în toată vremea, prin Duhul', 'Prayer, at all times, in the Spirit']]
+];
+function armS() { if (!S.armor) S.armor = { on: true, days: {} }; if (!S.armor.days) S.armor.days = {}; return S.armor; }
+function armDone() { return !!armS().days[today()]; }
+function armStreak() { const D = armS().days; let n = 0; const d = new Date(); if (!D[dayKey(d)]) d.setDate(d.getDate() - 1); while (D[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
+function armBest() { const k = Object.keys(armS().days).sort(); let best = 0, run = 0, prev = null; k.forEach(x => { const d = new Date(x + 'T12:00'); run = prev && (d - prev) / 864e5 < 1.5 ? run + 1 : 1; best = Math.max(best, run); prev = d; }); return best; }
+function armSync() { try { if (A && A.armorSet) A.armorSet(armS().on !== false, armStreak()); if (A && A.armorDone && armDone()) A.armorDone(today(), armStreak()); } catch (e) {} }
+function armVerse(v) { const B = window.BIBLE_RO; return B && B[48] && B[48][5] ? (UI_EN && window.BIBLE_EN ? txt(G(48, 5, v), 'en') : B[48][5][v]) : ''; }
+function armWeek() { // last 7 days, oldest first
+  const out = []; const d = new Date(); d.setDate(d.getDate() - 6);
+  for (let i = 0; i < 7; i++) { const k = dayKey(d); out.push([k, !!armS().days[k], ['Du', 'Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ'][d.getDay()]]); d.setDate(d.getDate() + 1); }
+  return out;
+}
+function openArmor(push) {
+  const a = armS(), done = armDone(), st = armStreak(), h = new Date().getHours();
+  const risk = !done && h >= 18 && st > 0;
+  const html = '<div class="arm">' +
+    '<div class="arm-hero' + (done ? ' ok' : '') + '"><div class="arm-shield">' + ARM_IC + '</div>' +
+      '<div class="arm-st"><b>' + st + '</b><span>' + (st === 1 ? L('zi la rând', 'day streak') : L('zile la rând', 'day streak')) + '</span><small>' + L('record ', 'best ') + Math.max(armBest(), st) + '</small></div></div>' +
+    '<div class="arm-week">' + armWeek().map(x => '<i class="' + (x[1] ? 'on' : '') + (x[0] === today() ? ' now' : '') + '"><b>' + (x[1] ? '✓' : '') + '</b>' + x[2] + '</i>').join('') + '</div>' +
+    (risk ? '<p class="arm-risk">🔥 ' + L('Seria de ', 'Your ') + st + L(' zile e în pericol – ia armura până la miezul nopții.', '-day streak is at risk – put on the armor before midnight.') + '</p>' : '') +
+    (done ? '<div class="arm-done"><svg viewBox="0 0 24 24" class="check"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg><b>' + L('Ai luat armura azi', 'You put on the armor today') + '</b><small>' + L('Mâine dimineață la 7 primești din nou mementoul.', 'Tomorrow at 7 am you get the reminder again.') + '</small></div>'
+      : '<button class="arm-hold" id="armHold"><svg viewBox="0 0 100 100" class="arm-ring"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" class="p" pathLength="1"/></svg><span class="arm-hi">' + ARM_IC + '</span><b>' + L('Ține apăsat 3 secunde', 'Hold for 3 seconds') + '</b><small>' + L('am luat armura lui Dumnezeu', 'I have put on the armor of God') + '</small></button>') +
+    '<blockquote class="arm-q">„' + esc(armVerse(10)) + '”<cite>' + L('Efeseni 6:11', 'Ephesians 6:11') + '</cite></blockquote>' +
+    '<ul class="arm-list">' + ARM_PIECES.map(p => '<li><span>' + p[1] + '</span><div><b>' + L(p[2][0], p[2][1]) + '</b></div></li>').join('') + '</ul>' +
+    '<div class="row arm-row"><span>' + L('Notificare zilnică', 'Daily notification') + '<br><small class="muted">' + L('la 7:00, rămâne pe ecran până bifezi · dacă n-ai bifat: 18, 21, 22, 23', 'at 7:00, stays until you check in · if not done: 6, 9, 10, 11 pm') + '</small></span><button class="sw ' + (a.on !== false ? 'on' : '') + '" id="armSw"></button></div>' +
+    (WEB ? '<p class="warn">' + L('Notificările funcționează doar în aplicația Android.', 'Notifications only work in the Android app.') + '</p>' : (A && A.armorTest && !done ? '<button class="btn ghost" id="armTest">' + L('Arată notificarea acum (test)', 'Show the notification now (test)') + '</button>' : '')) +
+    '<button class="btn ghost" id="armRead">' + L('Citește Efeseni 6:10-18', 'Read Ephesians 6:10-18') + '</button>' +
+    '</div>';
+  openSheet(L('Armura lui Dumnezeu', 'The armor of God'), html, body => {
+    const sw = body.querySelector('#armSw'); sw.onclick = () => { a.on = a.on === false; persist(); sw.classList.toggle('on', a.on !== false); hap(0); armSync(); };
+    const t = body.querySelector('#armTest'); if (t) t.onclick = () => { try { A.armorTest(); } catch (e) {} toast(L('Notificarea a fost trimisă', 'Notification sent')); };
+    body.querySelector('#armRead').onclick = () => { closeSheet(); setMode('read', G(48, 5, 9)); };
+    const b = body.querySelector('#armHold'); if (!b) return;
+    const HOLD = 3000; let t0 = 0, raf = 0, fired = false, lastTick = 0;
+    const ring = b.querySelector('.p');
+    const set = f => { ring.style.strokeDashoffset = String(1 - f); b.style.setProperty('--f', f); };
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; b.classList.remove('holding'); if (!fired) { ring.style.transition = 'stroke-dashoffset .25s cubic-bezier(.2,.8,.2,1)'; set(0); } };
+    const step = now => { const f = Math.min(1, (now - t0) / HOLD); set(f); const sec = Math.floor(f * 3); if (sec > lastTick) { lastTick = sec; hap(0); }
+      if (f >= 1) { fired = true; b.classList.remove('holding'); b.classList.add('fired'); armCheckIn(); return; } raf = requestAnimationFrame(step); };
+    b.addEventListener('pointerdown', e => { if (fired) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} ring.style.transition = 'none'; t0 = performance.now(); lastTick = 0; b.classList.add('holding'); hap(0); raf = requestAnimationFrame(step); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, stop));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  }, push);
+}
+function armCheckIn() {
+  armS().days[today()] = 1; persist(); hap(1);
+  try { if (A && A.armorDone) A.armorDone(today(), armStreak()); } catch (e) {}
+  try { confetti(); } catch (e) {}
+  setTimeout(() => { if (sheetStack.length) sheetStack.pop(); openArmor(); }, 650);
+}
+try { armSync(); } catch (e) {}
 
 /* ---------- reading reminders (Android notifications) – automatic, learned from your habits ---------- */
 function remLearn(kind) { // remember at what hour you usually read / start the sleep timer
@@ -1040,6 +1102,18 @@ function openStats(range) {
   const RG = [[7, L('7z', '7d')], [14, L('14z', '14d')], [30, L('1L', '1M')], [90, L('3L', '3M')], [180, L('6L', '6M')], [365, L('1A', '1Y')]];
   h += '<div class="sec stx">' + (unit === 'd' ? L('Versete pe zi', 'Verses per day') : unit === 'w' ? L('Versete pe săptămână', 'Verses per week') : L('Versete pe lună', 'Verses per month')) + '</div><div class="seg mini strg" role="group" aria-label="' + L('Perioada', 'Period') + '">' + RG.map(([v, t]) => '<button data-r="' + v + '" class="' + (range === v ? 'on' : '') + '" aria-label="' + ({ 7: L('7 zile', '7 days'), 14: L('14 zile', '14 days'), 30: L('1 lună', '1 month'), 90: L('3 luni', '3 months'), 180: L('6 luni', '6 months'), 365: L('1 an', '1 year') })[v] + '">' + t + '</button>').join('') + '</div>';
   h += '<div class="chart"><svg viewBox="0 -14 ' + W + ' ' + (Hh + 34) + '" class="bars">' + bars + L('</svg><div class="hint">Medie: ', '</svg><div class="hint">Average: ') + avg.toFixed(1).replace('.', ',') + L(' versete/zi · total în perioadă: ', ' verses/day · period total: ') + tot + '</div></div>';
+  { // armor of God: streak, totals and a GitHub-style day grid for the chosen period
+    const AD = armS().days, ak = Object.keys(AD), inR = days.filter(x => AD[x[0]]).length;
+    const first = new Date(); first.setDate(first.getDate() - R + 1); first.setDate(first.getDate() - first.getDay()); // start on Sunday
+    let cells = ''; const dd = new Date(first), end = new Date(); let col = 0, row = 0;
+    const startK = days[0][0];
+    while (dd <= end) { const k = dayKey(dd); const out = k < startK; cells += '<i class="' + (out ? 'x' : AD[k] ? 'on' : '') + (k === today() ? ' now' : '') + '" style="grid-column:' + (col + 1) + ';grid-row:' + (row + 1) + '" title="' + k + '"></i>'; row++; if (row === 7) { row = 0; col++; } dd.setDate(dd.getDate() + 1); }
+    h += '<div class="sec stx">' + L('Armura lui Dumnezeu', 'The armor of God') + '</div>' +
+      '<button class="armst" id="stArm"><div class="menu-stats"><div class="stat"><b>' + armStreak() + '</b><span>' + L('zile la rând', 'day streak') + '</span></div><div class="stat"><b>' + Math.max(armBest(), armStreak()) + '</b><span>' + L('record zile', 'best streak') + '</span></div><div class="stat"><b>' + inR + '<small>/' + R + '</small></b><span>' + L('zile în perioadă', 'days in period') + '</span></div></div>' +
+      (R <= 31 ? '<div class="armcal">' + days.map(x => '<i class="' + (AD[x[0]] ? 'on' : '') + (x[0] === today() ? ' now' : '') + '"><b>' + (AD[x[0]] ? '✓' : x[1]) + '</b><span>' + (UI_EN ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['Du', 'Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ'])[x[2]] + '</span></i>').join('') + '</div>'
+        : '<div class="armgrid" style="grid-template-columns:repeat(' + (col + (row ? 1 : 0)) + ',1fr)">' + cells + '</div>') +
+      '<div class="hint">' + (armDone() ? L('✓ Luată azi', '✓ Put on today') : L('Neluată azi – atinge ca s-o iei', 'Not yet today – tap to put it on')) + ' · ' + L('total ', 'total ') + ak.length + L(' zile', ' days') + '</div></button>';
+  }
   h += L('<div class="sec">Pe zilele săptămânii</div><div class="wk">', '<div class="sec">By day of week</div><div class="wk">') + [1, 2, 3, 4, 5, 6, 0].map(i => '<div><div class="wcol"><i style="height:' + pct(ws[i], wmx) + '%"></i></div><span>' + (UI_EN ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['Du', 'Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ'])[i] + '</span></div>').join('') + '</div>';
   h += L('<div class="sec">Progres pe cărți</div>', '<div class="sec">Progress by book</div>');
   for (let b = 0; b < NB; b++) {
@@ -1050,6 +1124,7 @@ function openStats(range) {
   openSheet(L('Statistici', 'Stats'), h, body => {
     body.querySelectorAll('[data-r]').forEach(x => x.onclick = () => { sheetStack.pop(); openStats(+x.dataset.r); });
     body.querySelectorAll('.bk').forEach(x => x.onclick = () => openChapters(+x.dataset.b));
+    const sa = body.querySelector('#stArm'); if (sa) sa.onclick = () => openArmor(true);
   }, sheetOpen());
 }
 
@@ -2878,6 +2953,7 @@ function openMenu() {
     '<button class="mitem" data-m="study">' + I.pen + L('Mod studiu · notițe', 'Study mode · notes') + '<small>' + ((S.notes || []).length || '') + '</small></button>' +
     '<button class="mitem" data-m="chron">' + I.chron + L('Cronologie biblică', 'Biblical chronology') + '<small>' + L('de la Geneza la Apocalipsa', 'Genesis to Revelation') + '</small></button>' +
     '<button class="mitem" data-m="map">' + I.map + L('Hartă biblică', 'Bible map') + '<small>' + L('locuri, oameni, călătorii', 'places, people, journeys') + '</small></button>' +
+    '<button class="mitem" data-m="armor">' + ARM_IC + L('Armura lui Dumnezeu', 'The armor of God') + '<small>' + (armDone() ? L('✓ luată azi', '✓ put on today') : L('neluată azi', 'not yet today')) + ' · 🔥 ' + armStreak() + '</small></button>' +
     '<button class="mitem" data-m="saved">' + I.save + L('Salvate și apreciate', 'Saved and liked') + '<small>' + Object.keys(S.saved).length + ' · ♥ ' + Object.keys(S.liked).length + '</small></button>' +
     '<button class="mitem" data-m="lib">' + I.book + L('Citire și studiu', 'Reading & study') + '<small>' + L('planuri, dicționar, teme ›', 'plans, dictionary, topics ›') + '</small></button>' +
     '<button class="mitem" data-m="stats">' + I.chart + L('Statistici și progres</button>', 'Stats & progress</button>') +
@@ -2892,6 +2968,7 @@ function openMenu() {
     if (m === 'study') { closeSheet(); openStudy(); return; }
     if (m === 'chron') { closeSheet(); openChron(); return; }
     if (m === 'map') { closeSheet(); openAtlas(); return; }
+    if (m === 'armor') { openArmor(true); return; }
     if (m === 'tree') { openTree(); return; }
     if (m === 'lib') { openLibMenu(); return; }
     if (m === 'saved') { openSaved(); return; }
