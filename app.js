@@ -505,7 +505,9 @@ function armS() { if (!S.armor) S.armor = { on: true, days: {} }; if (!S.armor.d
 function armDone() { return !!armS().days[today()]; }
 function armStreak() { const D = armS().days; let n = 0; const d = new Date(); if (!D[dayKey(d)]) d.setDate(d.getDate() - 1); while (D[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
 function armBest() { const k = Object.keys(armS().days).sort(); let best = 0, run = 0, prev = null; k.forEach(x => { const d = new Date(x + 'T12:00'); run = prev && (d - prev) / 864e5 < 1.5 ? run + 1 : 1; best = Math.max(best, run); prev = d; }); return best; }
-function armSync() { try { if (A && A.armorSet) A.armorSet(armS().on !== false, armStreak()); if (A && A.armorDone && armDone()) A.armorDone(today(), armStreak()); } catch (e) {} }
+function armMerge() { try { if (A && A.armorHist) { const h = String(A.armorHist() || ''); let ch = false; h.split(',').forEach(k => { if (/^\d{4}-\d\d-\d\d$/.test(k) && !armS().days[k]) { armS().days[k] = 1; ch = true; } }); if (ch) persist(); return ch; } } catch (e) {} return false; }
+function armSync() { try { armMerge(); if (A && A.armorSet) A.armorSet(armS().on !== false, S.remAuto !== false && S.eveRead !== false); if (A && A.armorDone && armDone()) A.armorDone(today()); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && armMerge() && sheetStack.length) { const top = document.querySelector('.arm'); if (top) { sheetStack.pop(); openArmor(); } } });
 function armVerse(v) { const B = window.BIBLE_RO; return B && B[48] && B[48][5] ? (UI_EN && window.BIBLE_EN ? txt(G(48, 5, v), 'en') : B[48][5][v]) : ''; }
 function armWeek() { // last 7 days, oldest first
   const out = []; const d = new Date(); d.setDate(d.getDate() - 6);
@@ -524,7 +526,7 @@ function openArmor(push) {
       : '<button class="arm-hold" id="armHold"><svg viewBox="0 0 100 100" class="arm-ring"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" class="p" pathLength="1"/></svg><span class="arm-hi">' + ARM_IC + '</span><b>' + L('Ține apăsat 3 secunde', 'Hold for 3 seconds') + '</b><small>' + L('am luat armura lui Dumnezeu', 'I have put on the armor of God') + '</small></button>') +
     '<blockquote class="arm-q">„' + esc(armVerse(10)) + '”<cite>' + L('Efeseni 6:11', 'Ephesians 6:11') + '</cite></blockquote>' +
     '<ul class="arm-list">' + ARM_PIECES.map(p => '<li><span>' + p[1] + '</span><div><b>' + L(p[2][0], p[2][1]) + '</b></div></li>').join('') + '</ul>' +
-    '<div class="row arm-row"><span>' + L('Notificare zilnică', 'Daily notification') + '<br><small class="muted">' + L('la 7:00, rămâne pe ecran până bifezi · dacă n-ai bifat: 18, 21, 22, 23', 'at 7:00, stays until you check in · if not done: 6, 9, 10, 11 pm') + '</small></span><button class="sw ' + (a.on !== false ? 'on' : '') + '" id="armSw"></button></div>' +
+    '<div class="row arm-row"><span>' + L('Notificare zilnică', 'Daily notification') + '<br><small class="muted">' + L('la 7:00 · rămâne în bara de notificări până o bifezi, direct din notificare (✓ Am luat armura) sau aici', 'at 7:00 · stays in the notification shade until you tick it, right from the notification (✓ I put on the armor) or here') + '</small></span><button class="sw ' + (a.on !== false ? 'on' : '') + '" id="armSw"></button></div>' +
     (WEB ? '<p class="warn">' + L('Notificările funcționează doar în aplicația Android.', 'Notifications only work in the Android app.') + '</p>' : (A && A.armorTest && !done ? '<button class="btn ghost" id="armTest">' + L('Arată notificarea acum (test)', 'Show the notification now (test)') + '</button>' : '')) +
     '<button class="btn ghost" id="armRead">' + L('Citește Efeseni 6:10-18', 'Read Ephesians 6:10-18') + '</button>' +
     '</div>';
@@ -546,7 +548,7 @@ function openArmor(push) {
 }
 function armCheckIn() {
   armS().days[today()] = 1; persist(); hap(1);
-  try { if (A && A.armorDone) A.armorDone(today(), armStreak()); } catch (e) {}
+  try { if (A && A.armorDone) A.armorDone(today()); } catch (e) {}
   try { confetti(); } catch (e) {}
   setTimeout(() => { if (sheetStack.length) sheetStack.pop(); openArmor(); }, 650);
 }
@@ -580,10 +582,12 @@ function openReminders() {
     line('☀️', L('Dimineața', 'Morning'), r.m, r.m.learned ? L('după ora la care citești de obicei', 'after your usual reading time') : L('implicit, până învăț obiceiul tău', 'default, until I learn your habit')) +
     line('🏠', L('După lucru', 'After work'), r.e, r.e.learned ? L('după ora la care citești de obicei', 'after your usual reading time') : L('implicit, până învăț obiceiul tău', 'default, until I learn your habit')) +
     ((NOGATE || IOSG) ? '' : line('📱', L('Mai mult scroll decât Biblie', 'More scrolling than Bible'), { on: on, t: L('automat', 'auto') }, L('dacă azi ai stat cu cel puțin 10 minute mai mult pe Instagram, TikTok, YouTube sau Facebook decât în Biblie (max. 2 pe zi), chiar dacă ai citit deja', 'if today you spent at least 10 minutes more on Instagram, TikTok, YouTube or Facebook than in the Bible (max. 2 a day), even if you already read'))) +
+    '<div class="rem-row"><div class="rem-t"><b>🔥 ' + L('Seria de citit', 'Reading streak') + '</b><small>' + L('seara la 18, 21, 22 și 23, doar dacă n-ai citit încă azi', 'in the evening at 6, 9, 10 and 11 pm, only if you have not read yet today') + '</small></div><button class="sw ' + (on && S.eveRead !== false ? 'on' : '') + '" id="remEve"></button></div>' +
     line('🌙', L('Noapte bună', 'Good night'), r.n, r.n.on ? L('înainte de ora la care pornești de obicei timerul de somn', 'before you usually start the sleep timer') : L('pornește singur după ce folosești timerul de somn', 'turns on by itself once you use the sleep timer')) +
     '<p class="hint">' + L('Seria (zile la rând) se resetează dacă sari o zi.', 'Your streak resets if you skip a day.') + '</p>';
   openSheet(L('Mementouri de citire', 'Reading reminders'), h, body => {
-    body.querySelector('#remSw').onclick = e => { S.remAuto = S.remAuto === false; persist(); e.currentTarget.classList.toggle('on', S.remAuto !== false); hap(0); remApply(); sheetStack.pop(); openReminders(); };
+    body.querySelector('#remEve').onclick = e => { S.eveRead = S.eveRead === false; persist(); e.currentTarget.classList.toggle('on', S.eveRead !== false); hap(0); armSync(); };
+    body.querySelector('#remSw').onclick = e => { S.remAuto = S.remAuto === false; persist(); e.currentTarget.classList.toggle('on', S.remAuto !== false); hap(0); remApply(); armSync(); sheetStack.pop(); openReminders(); };
   }, sheetOpen());
 }
 try { remApply(); if (A && A.streakInfo) A.streakInfo(streak()); if (A && A.readToday && S.days[today()]) A.readToday(today(), streak()); } catch (e) {}
